@@ -2,7 +2,7 @@
 // (<Access> and <Instance> elements of the FlgNet XML).
 //
 //   LocalVariable   #Motor.Speed, #"Start/Stop", #Alarms[3].Active, #Status.%X3
-//   GlobalVariable  "Tank_DB".Level, "A_P141.1"
+//   GlobalVariable  "Tank_DB".Level, "Motor_On"
 //   constants       TRUE, 16#FF, T#5S, #cMax (local constant), "gcCount" (global constant)
 
 using System.Collections.Generic;

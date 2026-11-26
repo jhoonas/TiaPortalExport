@@ -119,9 +119,21 @@ namespace TiaPortalExport
             return parent.Length == 0 ? name : parent + "/" + name;
         }
 
+        // A TIA Portal that has just stopped can hold the files for a few seconds.
         public static void TryDeleteDirectory(string dir)
         {
-            try { Directory.Delete(dir, true); } catch { /* leave it in TEMP */ }
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                    return;
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                System.Threading.Thread.Sleep(3000);
+            }
+            Console.WriteLine("Could not remove the temporary copy " + dir);
         }
     }
 }

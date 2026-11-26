@@ -55,9 +55,39 @@ namespace TiaPortalExport.Docs
                 }
             }
             if (project.Hardware != null && !string.IsNullOrEmpty(project.Hardware.Name)) project.Name = project.Hardware.Name;
+            try { project.Hmis = HmiReader.Read(exportDir); }
+            catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is InvalidOperationException || ex is UnauthorizedAccessException)
+            {
+                Console.WriteLine("WARNING: the HMI export could not be read: " + ex.Message);
+            }
             LinkCalls(project);
+            LinkHmi(project);
             AssignPaths(project);
             return project;
+        }
+
+        // A block whose data an HMI screen shows or writes: "Tank_DB.Level.Max" -> Tank_DB.
+        static void LinkHmi(DocProject project)
+        {
+            foreach (DocItem screen in project.Hmis.SelectMany(h => h.Screens))
+            {
+                foreach (string plcTag in screen.Screen.PlcTags)
+                {
+                    DocItem block = PlcBlockOf(project, plcTag);
+                    if (block != null && !block.HmiScreens.Contains(screen)) block.HmiScreens.Add(screen);
+                }
+            }
+        }
+
+        // The data block of a PLC tag ("Tank_DB.Level.Max") or an absolute address ("%DB800.DBX0.0").
+        public static DocItem PlcBlockOf(DocProject project, string plcData)
+        {
+            if (string.IsNullOrEmpty(plcData)) return null;
+            string first = plcData.Split('.', '[')[0].Trim('"');
+            var blocks = project.Plcs.SelectMany(p => p.Blocks);
+            if (first.StartsWith("%DB", StringComparison.Ordinal))
+                return blocks.FirstOrDefault(b => b.Entry.Number == first.Substring(3) && b.Entry.Type.EndsWith("DB", StringComparison.Ordinal));
+            return blocks.FirstOrDefault(b => string.Equals(b.Name, first, StringComparison.OrdinalIgnoreCase));
         }
 
         // ------------------------------------------------------------------ blocks
@@ -288,13 +318,15 @@ namespace TiaPortalExport.Docs
             }
         }
 
-        // Markdown files mirror the XML export: PLC1/Blocks/<TIA folders>/Name.md
+        // Markdown files mirror the XML export: PLC1/Blocks/<TIA folders>/Name.md, HMI/<HMI>/Screens/...
         static void AssignPaths(DocProject project)
         {
             var anchors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (DocPlc plc in project.Plcs)
+            var groups = project.Plcs.Select(p => new { Name = p.Name, Items = p.All() })
+                .Concat(project.Hmis.Select(h => new { Name = h.Name, Items = h.Screens.Concat(new[] { h.TagPage }) }));
+            foreach (var plc in groups)
             {
-                foreach (DocItem item in plc.All())
+                foreach (DocItem item in plc.Items)
                 {
                     string rel;
                     if (item.Entry.XmlFile.Length > 0)

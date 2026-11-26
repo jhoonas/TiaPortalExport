@@ -68,19 +68,25 @@ namespace TiaPortalExport
         // Exports each project into its folder with one TIA Portal instance.
         // Returns the number of objects that failed to export.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static int ExportProjects(string[] projects, string[] outDirs)
+        public static int ExportProjects(string[] projects, string[] outDirs, bool hmi = false)
         {
             int failures = 0;
             Console.WriteLine("Starting TIA Portal V18 without user interface (this can take a minute)...");
-            using (TiaPortal tia = new TiaPortal(TiaPortalMode.WithoutUserInterface))
+            TiaPortal tia = new TiaPortal(TiaPortalMode.WithoutUserInterface);
+            try
             {
                 for (int i = 0; i < projects.Length; i++)
-                    failures += ExportProject(tia, projects[i], outDirs[i]);
+                    failures += ExportProject(tia, projects[i], outDirs[i], hmi);
+            }
+            finally
+            {
+                try { tia.Dispose(); }
+                catch (Exception ex) { Console.WriteLine("Could not close TIA Portal cleanly: " + ex.Message.Trim()); }
             }
             return failures;
         }
 
-        static int ExportProject(TiaPortal tia, string projectPath, string outDir)
+        static int ExportProject(TiaPortal tia, string projectPath, string outDir, bool hmi)
         {
             var run = new ExportRun(outDir);
             Directory.CreateDirectory(run.Root);
@@ -129,10 +135,17 @@ namespace TiaPortalExport
                 }
                 ExportHardware(run, project);
                 ExportIndex.Write(run.Root, run.Entries);
+                if (hmi) HmiExporter.Export(run, project, AllDevices(project));   // not in index.csv
             }
             finally
             {
-                if (project != null) project.Close(); // close without saving: exporting changes nothing
+                // Close without saving: exporting changes nothing. If TIA Portal has stopped,
+                // closing fails; the retrieved copy is removed anyway.
+                if (project != null)
+                {
+                    try { project.Close(); }
+                    catch (Exception ex) { Console.WriteLine("Could not close the project: " + ex.Message.Trim()); }
+                }
                 if (retrieveDir != null) Util.TryDeleteDirectory(retrieveDir); // also after a failed retrieve
             }
             return run.Failures;

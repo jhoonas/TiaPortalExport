@@ -16,8 +16,10 @@ namespace TiaPortalExport.Docs
         public DocNetwork Network;
         public string Anchor;
         public bool IsCode;
+        public List<Inline> Parts;          // several pieces in one table cell
 
         public static Inline T(string text) { return new Inline { Text = text }; }
+        public static Inline Group(IEnumerable<Inline> parts) { return new Inline { Parts = parts.ToList() }; }
         public static Inline Code(string text) { return new Inline { Text = text, IsCode = true }; }
         public static Inline Link(string text, DocItem target, DocNetwork network = null)
         {
@@ -37,7 +39,7 @@ namespace TiaPortalExport.Docs
         void Paragraph(IList<Inline> parts);
         void Text(string text);                       // a TIA comment: line breaks kept
         void Facts(IList<KeyValuePair<string, IList<Inline>>> facts);
-        void Code(IList<string> lines, string collapsedTitle = null);
+        void Code(IList<string> lines, string collapsedTitle = null, string language = "scl");
         void Note(IList<Inline> parts, bool warning);
         void Table(IList<string> header, IList<IList<Inline>> rows);
         void Tree(IList<KeyValuePair<int, IList<Inline>>> items);

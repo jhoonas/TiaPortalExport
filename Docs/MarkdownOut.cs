@@ -67,9 +67,9 @@ namespace TiaPortalExport.Docs
             sb.AppendLine();
         }
 
-        public void Code(IList<string> lines, string collapsedTitle = null)
+        public void Code(IList<string> lines, string collapsedTitle = null, string language = "scl")
         {
-            sb.AppendLine("```scl");
+            sb.AppendLine("```" + language);
             foreach (string l in lines) sb.AppendLine(l);
             sb.AppendLine("```").AppendLine();
         }
@@ -101,6 +101,7 @@ namespace TiaPortalExport.Docs
             var s = new StringBuilder();
             foreach (Inline p in parts)
             {
+                if (p.Parts != null) { s.Append(Inlines(p.Parts, inTable)); continue; }
                 string text = p.Text ?? "";
                 if (inTable) text = text.Replace("|", "\\|").Replace("\r", "").Replace("\n", " ");
                 if (p.IsCode) s.Append('`').Append(text).Append('`');

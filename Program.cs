@@ -2,7 +2,7 @@
 // This is the command-line program; TiaPortalExportGui.exe (folder Gui) is a window
 // around it.
 //
-//   TiaPortalExport.exe [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]
+//   TiaPortalExport.exe [--hmi] [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]
 //   TiaPortalExport.exe docs [--markdown] [--html] <export folder>
 //
 // A project is an .ap18 file or a .zap18 archive. Archives are retrieved into
@@ -10,6 +10,7 @@
 // instance, which saves a minute of start-up time per project. Projects are always
 // closed without saving.
 //
+// --hmi also exports WinCC Unified HMI devices into <output folder>\HMI (not listed in index.csv).
 // --markdown and --html also write readable documents into each export folder
 // (Markdown\ and Documentation.html). "docs" makes them from an existing export folder,
 // without TIA Portal; without a flag it writes both.
@@ -40,6 +41,7 @@ namespace TiaPortalExport
                 string path = Path.Combine(ApiDir, new AssemblyName(e.Name).Name + ".dll");
                 return File.Exists(path) ? Assembly.LoadFrom(path) : null;
             };
+            KeepConsoleToOurselves();
 
             bool docsMode = args.Length > 0 && args[0].Equals("docs", StringComparison.OrdinalIgnoreCase);
             var flags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -49,7 +51,7 @@ namespace TiaPortalExport
                 if (a.StartsWith("--", StringComparison.Ordinal)) flags.Add(a);
                 else positional.Add(a);
             }
-            var known = new[] { "--markdown", "--html", "--check" };
+            var known = new[] { "--markdown", "--html", "--check", "--hmi" };
             string unknown = flags.FirstOrDefault(f => !known.Contains(f, StringComparer.OrdinalIgnoreCase));
             if (unknown != null)
             {
@@ -90,7 +92,7 @@ namespace TiaPortalExport
                     outDirs.Add(outDir);
                 }
 
-                int failures = Exporter.ExportProjects(projects.ToArray(), outDirs.ToArray());
+                int failures = Exporter.ExportProjects(projects.ToArray(), outDirs.ToArray(), flags.Contains("--hmi"));
                 if (markdown || html)
                 {
                     try
@@ -141,12 +143,31 @@ namespace TiaPortalExport
             }
         }
 
+        // TIA Portal and the helpers it starts (e.g. ItLikeEs.Server.exe for the HMI tag export,
+        // which keeps running) must not inherit our standard output: a window that reads our
+        // output would otherwise wait for that helper instead of for us.
+        static void KeepConsoleToOurselves()
+        {
+            foreach (int std in new[] { -10, -11, -12 })   // STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE
+            {
+                IntPtr handle = GetStdHandle(std);
+                if (handle != IntPtr.Zero && handle != new IntPtr(-1)) SetHandleInformation(handle, 1, 0);   // clear HANDLE_FLAG_INHERIT
+            }
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        static extern IntPtr GetStdHandle(int stdHandle);
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
+
         static void PrintUsage()
         {
             Console.WriteLine("Usage:");
-            Console.WriteLine("  TiaPortalExport.exe [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]");
+            Console.WriteLine("  TiaPortalExport.exe [--hmi] [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]");
             Console.WriteLine("  TiaPortalExport.exe docs [--markdown] [--html] <export folder>");
             Console.WriteLine("A project is an .ap18 file or a .zap18 archive. Output folders must be empty or not exist yet.");
+            Console.WriteLine("--hmi also exports WinCC Unified HMI devices (screens, tags, scripts).");
             Console.WriteLine("--markdown and --html also write readable documents into each export folder.");
             Console.WriteLine("docs makes them from an existing export folder, without TIA Portal (both if no option is given).");
             Console.WriteLine("For a window to choose the project in, start TiaPortalExportGui.exe.");

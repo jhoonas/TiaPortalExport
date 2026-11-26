@@ -1,6 +1,7 @@
 // What the documents show: an overview (program structure, block lists, hardware,
 // notation) and one page per block, PLC data type and tag table.
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -12,8 +13,13 @@ namespace TiaPortalExport.Docs
         public const string HardwareAnchor = "hardware";
         public const string NotConvertedAnchor = "networks-that-are-not-converted";
 
+        static Dictionary<string, DocItem> allBlocks;
+
         public static void Write(DocProject p, IDocOut o)
         {
+            allBlocks = new Dictionary<string, DocItem>(System.StringComparer.OrdinalIgnoreCase);
+            foreach (DocItem b in p.Plcs.SelectMany(x => x.Blocks)) allBlocks[b.Name] = b;
+
             Overview(p, o);
             foreach (DocPlc plc in p.Plcs)
             {
@@ -23,6 +29,14 @@ namespace TiaPortalExport.Docs
                 foreach (DocItem t in plc.Types) ItemPage(plc, t, o);
                 if (plc.TagTables.Count > 0) o.Section(plc.Name + ": tag tables", Anchor(plc, "tags"));
                 foreach (DocItem t in plc.TagTables) ItemPage(plc, t, o);
+            }
+            foreach (DocHmi hmi in p.Hmis)
+            {
+                o.Section(hmi.Name + ": HMI screens", DocText.Slug("hmi " + hmi.Name + " screens"));
+                Func<string, DocItem> resolve = data => DocReader.PlcBlockOf(p, data);
+                foreach (DocItem s in hmi.Screens) HmiDocs.ScreenPage(hmi, s, o, resolve);
+                o.Section(hmi.Name + ": HMI tags", DocText.Slug("hmi " + hmi.Name + " tags"));
+                HmiDocs.TagPage(hmi, o, resolve);
             }
         }
 
@@ -71,6 +85,7 @@ namespace TiaPortalExport.Docs
                 }
             }
 
+            foreach (DocHmi hmi in p.Hmis) HmiDocs.Overview(hmi, o);
             if (p.Hardware != null) Hardware(p.Hardware, o);
             Notation(o);
             NotConverted(p, o);
@@ -306,6 +321,7 @@ namespace TiaPortalExport.Docs
             if (i.Instances.Count > 0) add("Instance DBs", links(i.Instances));
             if (i.Calls.Count > 0) add("Calls", links(i.Calls));
             if (i.CalledBy.Count > 0) add("Called by", links(i.CalledBy));
+            if (i.HmiScreens.Count > 0) add("Shown on HMI screens", HmiDocs.Links(i.HmiScreens, 40));
             if (i.Entry.XmlFile.Length > 0) add("Export", Inline.Line(Inline.Code(i.Entry.XmlFile.Replace('\\', '/'))));
             return facts;
         }

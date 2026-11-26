@@ -15,6 +15,7 @@ namespace TiaPortalExport.Docs
         public string TiaVersion;
         public readonly List<DocPlc> Plcs = new List<DocPlc>();
         public HwProject Hardware;          // null without Hardware.aml
+        public List<DocHmi> Hmis = new List<DocHmi>();   // exported with --hmi
     }
 
     class DocPlc
@@ -49,6 +50,8 @@ namespace TiaPortalExport.Docs
         public string Problem;              // the XML could not be read
         public string DocPath;              // the .md, relative to the Markdown folder, "/"-separated
         public string Anchor;               // id in the HTML document
+        public HmiScreen Screen;            // HMI screen page
+        public readonly List<DocItem> HmiScreens = new List<DocItem>();   // block: HMI screens that use its data
 
         public string Name { get { return Entry.Name; } }
 
@@ -74,6 +77,7 @@ namespace TiaPortalExport.Docs
         {
             get
             {
+                if (Entry.Category == "HMI tags") return "HMI tags of " + Entry.Plc;
                 if (!IsBlock) return Kind + " \"" + Name + "\"";
                 return Kind + (Entry.Number.Length > 0 && Entry.Number != "?" ? " " + Entry.Number : "") + " \"" + Name + "\"";
             }
@@ -106,7 +110,7 @@ namespace TiaPortalExport.Docs
     class HwDevice
     {
         public string Name, Type;
-        public readonly List<string> Network = new List<string>();     // "r21_imc1 192.168.123.30"
+        public readonly List<string> Network = new List<string>();     // "plc-1 192.168.0.10"
         public readonly List<HwModule> Modules = new List<HwModule>();
     }
 

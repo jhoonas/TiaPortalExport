@@ -81,7 +81,7 @@ namespace TiaPortalExport.Docs
             body.Append("</dl>\n");
         }
 
-        public void Code(IList<string> lines, string collapsedTitle = null)
+        public void Code(IList<string> lines, string collapsedTitle = null, string language = "scl")
         {
             if (collapsedTitle != null) body.Append("<details><summary>").Append(E(collapsedTitle)).Append("</summary>\n");
             body.Append("<pre><code>");
@@ -174,7 +174,8 @@ namespace TiaPortalExport.Docs
             var s = new StringBuilder();
             foreach (Inline p in parts)
             {
-                if (p.IsCode) s.Append("<code>").Append(E(p.Text)).Append("</code>");
+                if (p.Parts != null) s.Append(Inlines(p.Parts));
+                else if (p.IsCode) s.Append("<code>").Append(E(p.Text)).Append("</code>");
                 else if (p.Target != null || p.Anchor != null)
                 {
                     string href = p.Anchor ?? (p.Network != null ? p.Target.Anchor + "-n" + p.Network.Number : p.Target.Anchor);

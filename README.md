@@ -6,7 +6,9 @@ can be kept in version control, reviewed, searched, or compared with
 [TiaPortalDiff](https://github.com/jhoonas/TiaPortalDiff).
 
 It can also write readable documentation of the project: Markdown files (one per block)
-and one HTML document, with FBD and LAD networks shown as SCL-like text.
+and one HTML document, with FBD and LAD networks shown as SCL-like text. Optionally it
+exports WinCC Unified HMI devices too: screens, their items, tag connections, scripts and
+faceplates, and which screens show which PLC data.
 
 TiaPortalExport only reads projects: it opens them without the TIA Portal user interface,
 exports them and always closes them without saving. It never goes online and never
@@ -42,8 +44,9 @@ Start `TiaPortalExportGui.exe` (pin it to the taskbar or make a desktop shortcut
    file on the window or on the program icon.
 2. Choose where to save exports. Each export goes into its own subfolder named
    `<project>_<date>_<time>`, so nothing is overwritten. The folders are remembered.
-3. Choose the documents to write: **Markdown files** and/or **One HTML document**
-   (remembered too).
+3. Tick **HMI** to export WinCC Unified HMI devices too (takes a few minutes more), and
+   choose the documents to write: **Markdown files** and/or **One HTML document**. These
+   choices are remembered.
 4. Click **Export**. Starting TIA Portal in the background takes a minute or two; the window
    shows the elapsed time and a log of what is being exported.
 5. When it's done, click **Open document** or **Open export folder**.
@@ -51,13 +54,13 @@ Start `TiaPortalExportGui.exe` (pin it to the taskbar or make a desktop shortcut
 ## Command line
 
 ```
-TiaPortalExport.exe [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]
+TiaPortalExport.exe [--hmi] [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]
 TiaPortalExport.exe docs [--markdown] [--html] <export folder>
 ```
 
-`--markdown` and `--html` also write the documents into each output folder after the
-export. `docs` writes them from an existing export folder without TIA Portal (in about a
-second); without an option it writes both.
+`--hmi` also exports WinCC Unified HMI devices (see below). `--markdown` and `--html` also
+write the documents into each output folder after the export. `docs` writes them from an
+existing export folder without TIA Portal (in a few seconds); without an option it writes both.
 
 A project is an `.ap18` file or a `.zap18` archive. Archives are retrieved into
 `%TEMP%\TiaPortalExport` and removed afterwards. Each output folder must be empty or not
@@ -102,6 +105,28 @@ documents could not be written.
 | XmlFile | exported XML, relative to the output folder |
 | SourceFile | generated source text, relative to the output folder |
 
+## HMI (--hmi)
+
+For each WinCC Unified HMI device:
+
+```
+<out>\HMI\<HMI>\Screens\<screen groups>\<screen>.json   every screen with all its items
+<out>\HMI\<HMI>\Tags\<groups>\<table>\<table>.hmi.yml   HMI tag tables, TIA Portal's own export
+<out>\HMI\<HMI>\Tags.json, AlarmClasses.json, ...       the other HMI settings
+<out>\HMI\ProjectLibrary.json                           types in the project library
+```
+
+TIA Portal V18 can export only the HMI tags of a Unified device as files. Everything else
+is read through the Openness object model and written as JSON: every readable property,
+tag connection (with its value mapping), event and script of every object. The HMI is
+only read, and it is not listed in `index.csv`, so the export layout stays the same.
+
+Limits of TIA Portal V18: global script modules and the content of faceplate types can't
+be read, and some details make TIA Portal stop when they are read. Those are skipped and
+marked `"$skipped"`; more can be listed in `HmiSkip.txt` next to `TiaPortalExport.exe`
+(`TypeName.Member`, `*.Member` or `Collection/Member`, one per line). Classic HMI devices
+(Comfort/Advanced panels) are not exported.
+
 ## Documents
 
 ```
@@ -121,16 +146,23 @@ by, its interface (variables with start values) and its code:
 - A network that the converter doesn't fully understand is not guessed: it is marked as
   not converted and listed in the overview.
 
+With an HMI export, the documents also have one page per HMI screen: its faceplates with
+their connections, values (HMI tag, PLC tag, read or write), buttons and events with their
+scripts, dynamic properties, screen windows and texts. A page of HMI tags shows which
+screens use each tag, and each data block page lists the HMI screens that show its data.
+
 The documents are for reading. Changes are always made, compiled and checked in TIA Portal.
 
 ## Code
 
 - `Program.cs`: command line
-- `Exporter.cs`: all Siemens Openness calls
+- `Exporter.cs`: all Siemens Openness calls for the PLC and hardware
+- `HmiExporter.cs`: the HMI export (--hmi)
 - `ExportIndex.cs`: `index.csv`
 - `Docs\`: the documents. They are made from the export folder only, without the Siemens API.
   - `DocReader.cs` reads the export into the document model (`Model.cs`)
   - `FbdConverter.cs` turns FBD/LAD networks into SCL-like text, `SclText.cs` writes SCL networks
+  - `HmiReader.cs` reads the HMI export, `HmiDocs.cs` writes its pages
   - `DocContent.cs` decides what is shown; `MarkdownOut.cs` and `HtmlOut.cs` write it
 - `Gui\`: the window (`TiaPortalExportGui.exe`), which runs `TiaPortalExport.exe` without a
   console and shows its output. It doesn't use the Siemens API itself.
