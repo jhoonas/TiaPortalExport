@@ -1,4 +1,6 @@
 // TiaPortalExport: export TIA Portal V18 projects to files with TIA Portal Openness.
+// This is the command-line program; TiaPortalExportGui.exe (folder Gui) is a window
+// around it.
 //
 //   TiaPortalExport.exe <project> <output folder> [<project> <output folder> ...]
 //
@@ -80,14 +82,22 @@ namespace TiaPortalExport
             Console.WriteLine("Usage:");
             Console.WriteLine("  TiaPortalExport.exe <project> <output folder> [<project> <output folder> ...]");
             Console.WriteLine("A project is an .ap18 file or a .zap18 archive. Output folders must be empty or not exist yet.");
+            Console.WriteLine("For a window to choose the project in, start TiaPortalExportGui.exe.");
+        }
+
+        static bool IsProjectFile(string path)
+        {
+            string ext;
+            try { ext = Path.GetExtension(path.Trim().Trim('"')).ToLowerInvariant(); }
+            catch (ArgumentException) { return false; }
+            return ext == ".ap18" || ext == ".zap18";
         }
 
         static void CheckProject(string path)
         {
             if (!File.Exists(path))
                 throw new FileNotFoundException("Project not found: " + path);
-            string ext = Path.GetExtension(path).ToLowerInvariant();
-            if (ext != ".ap18" && ext != ".zap18")
+            if (!IsProjectFile(path))
                 throw new ArgumentException("Expected an .ap18 project or a .zap18 archive: " + path);
         }
     }

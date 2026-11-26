@@ -21,7 +21,9 @@ downloads to a PLC.
 dotnet build -c Release
 ```
 
-Output: `bin\Release\net48\TiaPortalExport.exe`. `Siemens.Engineering.dll` is referenced from
+This builds two programs into `bin\Release\net48\`: `TiaPortalExportGui.exe` (the window)
+and `TiaPortalExport.exe` (the command-line exporter, which the window uses). Keep them in
+the same folder. `Siemens.Engineering.dll` is referenced from
 the TIA Portal install folder and loaded from there at run time; it is not included in this
 repository. If TIA Portal is not installed in `C:\Program Files\Siemens\Automation\Portal V18`,
 change the `HintPath` in `TiaPortalExport.csproj` and `ApiDir` in `Program.cs`.
@@ -29,7 +31,19 @@ change the `HintPath` in `TiaPortalExport.csproj` and `ApiDir` in `Program.cs`.
 The first time a new program connects to TIA Portal through Openness, TIA Portal may ask
 you to allow access.
 
-## Usage
+## Using the window
+
+Start `TiaPortalExportGui.exe` (pin it to the taskbar or make a desktop shortcut):
+
+1. Choose the project (`.ap18`) or project archive (`.zap18`) with **Browse…**, or drop the
+   file on the window or on the program icon.
+2. Choose where to save exports. Each export goes into its own subfolder named
+   `<project>_<date>_<time>`, so nothing is overwritten. The folders are remembered.
+3. Click **Export**. Starting TIA Portal in the background takes a minute or two; the window
+   shows the elapsed time and a log of what is being exported.
+4. When it's done, click **Open export folder**.
+
+## Command line
 
 ```
 TiaPortalExport.exe <project> <output folder> [<project> <output folder> ...]
@@ -82,6 +96,9 @@ lines), `1` wrong arguments, `2` a project could not be opened or exported.
 - `Program.cs`: command line
 - `Exporter.cs`: all Siemens Openness calls
 - `ExportIndex.cs`: `index.csv`
+- `Gui\`: the window (`TiaPortalExportGui.exe`), which runs `TiaPortalExport.exe` without a
+  console and shows its output. It doesn't use the Siemens API itself.
+- `TiaPortalExport.ico`: the program icon
 
 Tested with TIA Portal V18 and an S7-1500 project.
 

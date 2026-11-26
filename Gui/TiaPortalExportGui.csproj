@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The window around TiaPortalExport.exe. A Windows program without a console;
+       it doesn't use the Siemens API itself, it runs TiaPortalExport.exe. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>TiaPortalExportGui</AssemblyName>
+    <RootNamespace>TiaPortalExport.Gui</RootNamespace>
+    <ApplicationIcon>..\TiaPortalExport.ico</ApplicationIcon>
+    <Product>TIA Portal Export</Product>
+  </PropertyGroup>
+
+  <!-- Put the window next to TiaPortalExport.exe (in the repository's bin folder),
+       unless a Directory.Build.props above the repository already chose an output folder. -->
+  <PropertyGroup Condition="'$(BaseOutputPath)' == '' Or '$(BaseOutputPath)' == 'bin\'">
+    <OutDir>$(MSBuildThisFileDirectory)..\bin\$(Configuration)\$(TargetFramework)\</OutDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+
+</Project>
