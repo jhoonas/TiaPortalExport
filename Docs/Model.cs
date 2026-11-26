@@ -1,0 +1,117 @@
+// The document model: everything the Markdown files and the HTML document show. It is
+// read from an export folder (index.csv, the XML files, the SCL sources and Hardware.aml),
+// so both outputs always show the same content.
+
+using System;
+using System.Collections.Generic;
+
+namespace TiaPortalExport.Docs
+{
+    class DocProject
+    {
+        public string Name;                 // from Hardware.aml, else the export folder name
+        public string ExportDir;
+        public string ExportedAt;           // "2026-11-26 08:32 UTC", from the XML files
+        public string TiaVersion;
+        public readonly List<DocPlc> Plcs = new List<DocPlc>();
+        public HwProject Hardware;          // null without Hardware.aml
+    }
+
+    class DocPlc
+    {
+        public string Name;
+        public readonly List<DocItem> Blocks = new List<DocItem>();
+        public readonly List<DocItem> Types = new List<DocItem>();
+        public readonly List<DocItem> TagTables = new List<DocItem>();
+
+        public IEnumerable<DocItem> All()
+        {
+            foreach (DocItem i in Blocks) yield return i;
+            foreach (DocItem i in Types) yield return i;
+            foreach (DocItem i in TagTables) yield return i;
+        }
+    }
+
+    // A block, PLC data type or tag table.
+    class DocItem
+    {
+        public ExportEntry Entry;
+        public string Title, Comment, Author, Family, Version;
+        public string InstanceOf;           // instance DB: the FB
+        public List<string> Interface;      // SCL-like declarations
+        public List<string> Code;           // SCL block: the code between BEGIN and END_...
+        public List<DocNetwork> Networks;   // LAD/FBD/SCL networks
+        public List<TagRow> Tags;           // tag table
+        public List<TagRow> Constants;      // tag table: user constants
+        public readonly SortedSet<string> Calls = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        public readonly SortedSet<string> CalledBy = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        public readonly SortedSet<string> Instances = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        public string Problem;              // the XML could not be read
+        public string DocPath;              // the .md, relative to the Markdown folder, "/"-separated
+        public string Anchor;               // id in the HTML document
+
+        public string Name { get { return Entry.Name; } }
+
+        public bool IsBlock { get { return Entry.Category == "Block"; } }
+
+        // "FB 3721", "Global DB 12", "PLC data type", "Tag table"
+        public string Kind
+        {
+            get
+            {
+                switch (Entry.Type)
+                {
+                    case "GlobalDB": return "Global DB";
+                    case "InstanceDB": return "Instance DB";
+                    case "ArrayDB": return "Array DB";
+                    case "UDT": return "PLC data type";
+                    default: return Entry.Type;
+                }
+            }
+        }
+
+        public string Heading
+        {
+            get
+            {
+                if (!IsBlock) return Kind + " \"" + Name + "\"";
+                return Kind + (Entry.Number.Length > 0 && Entry.Number != "?" ? " " + Entry.Number : "") + " \"" + Name + "\"";
+            }
+        }
+    }
+
+    class DocNetwork
+    {
+        public int Number;
+        public string Title, Comment, Language;
+        public List<string> Code = new List<string>();
+        public string Problem;              // not converted, and why
+        public bool OrderNote;
+        public string OrderDetail;
+        public bool Empty;
+    }
+
+    class TagRow
+    {
+        public string Name, DataType, Address, Value, Comment, Flags;
+    }
+
+    class HwProject
+    {
+        public string Name;
+        public readonly List<string> Subnets = new List<string>();
+        public readonly List<HwDevice> Devices = new List<HwDevice>();
+    }
+
+    class HwDevice
+    {
+        public string Name, Type;
+        public readonly List<string> Network = new List<string>();     // "r21_imc1 192.168.123.30"
+        public readonly List<HwModule> Modules = new List<HwModule>();
+    }
+
+    class HwModule
+    {
+        public string Slot, Name, Type, OrderNumber, Firmware, Addresses;
+    }
+}

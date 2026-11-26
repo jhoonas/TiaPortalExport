@@ -28,6 +28,9 @@ namespace TiaPortalExport.Gui
         readonly Label statusLabel = new Label();
         readonly TextBox logBox = new TextBox();
         readonly Button openButton = new Button();
+        readonly Button openDocButton = new Button();
+        readonly CheckBox markdownBox = new CheckBox();
+        readonly CheckBox htmlBox = new CheckBox();
         readonly Button browseProjectButton = new Button();
         readonly Button browseFolderButton = new Button();
         readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer();
@@ -49,8 +52,8 @@ namespace TiaPortalExport.Gui
             Text = "TIA Portal Export";
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (ArgumentException) { }
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(760, 520);
-            MinimumSize = new Size(560, 420);
+            ClientSize = new Size(780, 560);
+            MinimumSize = new Size(580, 460);
 
             var grid = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 3 };
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -88,6 +91,24 @@ namespace TiaPortalExport.Gui
             grid.Controls.Add(note, 1, 3);
             grid.SetColumnSpan(note, 2);
 
+            // Readable documents made from the export
+            grid.Controls.Add(FieldLabel("Also write"), 0, 4);
+            var docs = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 0, 0, 8) };
+            markdownBox.Text = "Markdown files (one per block, for reading and AI tools)";
+            htmlBox.Text = "One HTML document (open in a browser, print to PDF)";
+            foreach (CheckBox box in new[] { markdownBox, htmlBox })
+            {
+                box.AutoSize = true;
+                box.Margin = new Padding(3, 5, 18, 3);
+            }
+            markdownBox.Checked = settings.Markdown;
+            htmlBox.Checked = settings.Html;
+            markdownBox.CheckedChanged += (s, e) => { settings.Markdown = markdownBox.Checked; settings.Save(); };
+            htmlBox.CheckedChanged += (s, e) => { settings.Html = htmlBox.Checked; settings.Save(); };
+            docs.Controls.AddRange(new Control[] { markdownBox, htmlBox });
+            grid.Controls.Add(docs, 1, 4);
+            grid.SetColumnSpan(docs, 2);
+
             // Export button, progress and status
             var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0) };
             SetupButton(exportButton, "Export", StartExport);
@@ -101,7 +122,7 @@ namespace TiaPortalExport.Gui
             statusLabel.AutoSize = true;
             statusLabel.Margin = new Padding(6, 9, 3, 3);
             actions.Controls.AddRange(new Control[] { exportButton, progress, statusLabel });
-            grid.Controls.Add(actions, 0, 4);
+            grid.Controls.Add(actions, 0, 5);
             grid.SetColumnSpan(actions, 3);
 
             // Log
@@ -113,7 +134,7 @@ namespace TiaPortalExport.Gui
             logBox.BackColor = SystemColors.Window;
             logBox.Font = new Font("Consolas", Font.SizeInPoints);
             logBox.Margin = new Padding(3, 8, 3, 8);
-            grid.Controls.Add(logBox, 0, 5);
+            grid.Controls.Add(logBox, 0, 6);
             grid.SetColumnSpan(logBox, 3);
 
             // Bottom buttons
@@ -121,13 +142,15 @@ namespace TiaPortalExport.Gui
             var closeButton = new Button();
             SetupButton(closeButton, "Close", Close);
             SetupButton(openButton, "Open export folder", OpenExportFolder);
+            SetupButton(openDocButton, "Open document", OpenDocument);
             openButton.Enabled = false;
-            bottom.Controls.AddRange(new Control[] { closeButton, openButton });
-            grid.Controls.Add(bottom, 0, 6);
+            openDocButton.Enabled = false;
+            bottom.Controls.AddRange(new Control[] { closeButton, openButton, openDocButton });
+            grid.Controls.Add(bottom, 0, 7);
             grid.SetColumnSpan(bottom, 3);
 
-            for (int i = 0; i < 7; i++)
-                grid.RowStyles.Add(i == 5 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
+            for (int i = 0; i < 8; i++)
+                grid.RowStyles.Add(i == 6 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
             Controls.Add(grid);
 
             projectBox.Text = project ?? "";
@@ -268,7 +291,8 @@ namespace TiaPortalExport.Gui
             }
 
             project = Path.GetFullPath(project);
-            var info = new ProcessStartInfo(exporter, Quote(project) + " " + Quote(dir))
+            string options = (markdownBox.Checked ? "--markdown " : "") + (htmlBox.Checked ? "--html " : "");
+            var info = new ProcessStartInfo(exporter, options + Quote(project) + " " + Quote(dir))
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -289,6 +313,7 @@ namespace TiaPortalExport.Gui
             failLines = 0;
             SetInputsEnabled(false);
             openButton.Enabled = false;
+            openDocButton.Enabled = false;
             logBox.Clear();
             targetLabel.Text = "Export goes to: " + dir;
             statusLabel.ForeColor = SystemColors.ControlText;
@@ -354,6 +379,7 @@ namespace TiaPortalExport.Gui
             else if (t.StartsWith("Opening ", StringComparison.Ordinal)) phase = "Opening the project";
             else if (t.StartsWith("Blocks: ", StringComparison.Ordinal)) phase = "Exporting blocks";
             else if (t.StartsWith("Exporting hardware", StringComparison.Ordinal)) phase = "Exporting the hardware configuration";
+            else if (t.StartsWith("Making documents", StringComparison.Ordinal)) phase = "Writing documents";
             else if (t.StartsWith("FAIL ", StringComparison.Ordinal)) failLines++;
             else if (t.StartsWith("ERROR: ", StringComparison.Ordinal)) lastError = t.Substring(7);
             ShowStatus();
@@ -383,16 +409,30 @@ namespace TiaPortalExport.Gui
             {
                 string message = startError ?? lastError ?? (ExporterExe + " stopped with exit code " + exitCode + ".");
                 if (startError != null) Log("ERROR: " + startError);
+                bool docsOnly = lastError != null && lastError.StartsWith("The export worked", StringComparison.Ordinal);
                 statusLabel.ForeColor = Color.Firebrick;
-                statusLabel.Text = "Export failed after " + time + ".";
+                statusLabel.Text = docsOnly ? "Exported in " + time + ", but the documents failed." : "Export failed after " + time + ".";
                 SystemSounds.Hand.Play();
                 MessageBox.Show(this,
-                    "The export failed:\n\n" + message +
-                    "\n\nIf the project is open in TIA Portal, close it there and try again.",
+                    docsOnly ? message
+                             : "The export failed:\n\n" + message + "\n\nIf the project is open in TIA Portal, close it there and try again.",
                     Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             openButton.Enabled = exportDir != null && Directory.Exists(exportDir);
+            openDocButton.Enabled = File.Exists(DocumentPath());
             UpdateTarget();
+        }
+
+        // Written by TiaPortalExport.exe --html into the export folder.
+        string DocumentPath()
+        {
+            return exportDir == null ? "" : Path.Combine(exportDir, "Documentation.html");
+        }
+
+        void OpenDocument()
+        {
+            string path = DocumentPath();
+            if (File.Exists(path)) Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
 
         static int CountExported(string dir)
@@ -422,6 +462,7 @@ namespace TiaPortalExport.Gui
         {
             projectBox.ReadOnly = folderBox.ReadOnly = !enabled;
             browseProjectButton.Enabled = browseFolderButton.Enabled = exportButton.Enabled = enabled;
+            markdownBox.Enabled = htmlBox.Enabled = enabled;
         }
 
         void OpenExportFolder()
@@ -460,11 +501,13 @@ namespace TiaPortalExport.Gui
         }
     }
 
-    // The window's remembered folders, in %APPDATA%\TiaPortalExport\settings.ini.
+    // The window's remembered folders and options, in %APPDATA%\TiaPortalExport\settings.ini.
     sealed class Settings
     {
         public string ProjectFolder = "";
         public string OutputFolder = "";
+        public bool Markdown = true;
+        public bool Html = true;
 
         static readonly string Documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public static readonly string DefaultProjectFolder = Path.Combine(Documents, "Automation"); // TIA Portal's default
@@ -487,6 +530,8 @@ namespace TiaPortalExport.Gui
                     string key = l.Substring(0, i).Trim(), value = l.Substring(i + 1).Trim();
                     if (key == "ProjectFolder") s.ProjectFolder = value;
                     else if (key == "OutputFolder") s.OutputFolder = value;
+                    else if (key == "Markdown") s.Markdown = value != "0";
+                    else if (key == "Html") s.Html = value != "0";
                 }
             }
             catch (IOException) { }
@@ -499,7 +544,11 @@ namespace TiaPortalExport.Gui
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-                File.WriteAllLines(FilePath, new[] { "ProjectFolder=" + ProjectFolder, "OutputFolder=" + OutputFolder });
+                File.WriteAllLines(FilePath, new[]
+                {
+                    "ProjectFolder=" + ProjectFolder, "OutputFolder=" + OutputFolder,
+                    "Markdown=" + (Markdown ? "1" : "0"), "Html=" + (Html ? "1" : "0")
+                });
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }

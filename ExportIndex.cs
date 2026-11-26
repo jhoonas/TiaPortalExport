@@ -1,6 +1,7 @@
 // The export folder's index.csv: one line per exported object. TiaPortalDiff reads
 // this file, so the columns and their meaning must stay the same.
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -46,6 +47,57 @@ namespace TiaPortalExport
         static string Quote(string s)
         {
             return "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
+        }
+
+        // Reads index.csv of an export folder (used to make documents from an export).
+        public static List<ExportEntry> Read(string exportDir)
+        {
+            string path = Path.Combine(exportDir, FileName);
+            if (!File.Exists(path))
+                throw new FileNotFoundException("No " + FileName + " in " + exportDir + ". Is it a folder exported by TiaPortalExport?");
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            if (lines.Length == 0) throw new InvalidDataException(FileName + " is empty.");
+            List<string> header = SplitCsv(lines[0]);
+            Func<List<string>, string, string> field = (row, name) =>
+            {
+                int i = header.IndexOf(name);
+                return i >= 0 && i < row.Count ? row[i] : "";
+            };
+            var entries = new List<ExportEntry>();
+            foreach (string line in lines.Skip(1).Where(l => l.Length > 0))
+            {
+                List<string> row = SplitCsv(line);
+                entries.Add(new ExportEntry
+                {
+                    Category = field(row, "Category"), Plc = field(row, "PLC"), Folder = field(row, "Folder"),
+                    Name = field(row, "Name"), Type = field(row, "Type"), Number = field(row, "Number"),
+                    Language = field(row, "Language"), Status = field(row, "Status"),
+                    XmlFile = field(row, "XmlFile"), SourceFile = field(row, "SourceFile")
+                });
+            }
+            return entries;
+        }
+
+        static List<string> SplitCsv(string line)
+        {
+            var fields = new List<string>();
+            var sb = new StringBuilder();
+            bool quoted = false;
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+                if (quoted)
+                {
+                    if (c == '"' && i + 1 < line.Length && line[i + 1] == '"') { sb.Append('"'); i++; }
+                    else if (c == '"') quoted = false;
+                    else sb.Append(c);
+                }
+                else if (c == '"') quoted = true;
+                else if (c == ',') { fields.Add(sb.ToString()); sb.Clear(); }
+                else sb.Append(c);
+            }
+            fields.Add(sb.ToString());
+            return fields;
         }
     }
 

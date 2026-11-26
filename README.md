@@ -5,6 +5,9 @@ program blocks, PLC data types, tag tables and the hardware configuration. The f
 can be kept in version control, reviewed, searched, or compared with
 [TiaPortalDiff](https://github.com/jhoonas/TiaPortalDiff).
 
+It can also write readable documentation of the project: Markdown files (one per block)
+and one HTML document, with FBD and LAD networks shown as SCL-like text.
+
 TiaPortalExport only reads projects: it opens them without the TIA Portal user interface,
 exports them and always closes them without saving. It never goes online and never
 downloads to a PLC.
@@ -39,15 +42,22 @@ Start `TiaPortalExportGui.exe` (pin it to the taskbar or make a desktop shortcut
    file on the window or on the program icon.
 2. Choose where to save exports. Each export goes into its own subfolder named
    `<project>_<date>_<time>`, so nothing is overwritten. The folders are remembered.
-3. Click **Export**. Starting TIA Portal in the background takes a minute or two; the window
+3. Choose the documents to write: **Markdown files** and/or **One HTML document**
+   (remembered too).
+4. Click **Export**. Starting TIA Portal in the background takes a minute or two; the window
    shows the elapsed time and a log of what is being exported.
-4. When it's done, click **Open export folder**.
+5. When it's done, click **Open document** or **Open export folder**.
 
 ## Command line
 
 ```
-TiaPortalExport.exe <project> <output folder> [<project> <output folder> ...]
+TiaPortalExport.exe [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]
+TiaPortalExport.exe docs [--markdown] [--html] <export folder>
 ```
+
+`--markdown` and `--html` also write the documents into each output folder after the
+export. `docs` writes them from an existing export folder without TIA Portal (in about a
+second); without an option it writes both.
 
 A project is an `.ap18` file or a `.zap18` archive. Archives are retrieved into
 `%TEMP%\TiaPortalExport` and removed afterwards. Each output folder must be empty or not
@@ -56,7 +66,8 @@ start-up time. A project must not be open in the TIA Portal user interface at th
 time. Starting TIA Portal without a user interface takes a minute or two.
 
 Exit codes: `0` everything exported, `3` some objects failed to export (listed as `FAIL`
-lines), `1` wrong arguments, `2` a project could not be opened or exported.
+lines), `1` wrong arguments, `2` a project could not be opened or exported, or the
+documents could not be written.
 
 ## Export layout
 
@@ -91,11 +102,36 @@ lines), `1` wrong arguments, `2` a project could not be opened or exported.
 | XmlFile | exported XML, relative to the output folder |
 | SourceFile | generated source text, relative to the output folder |
 
+## Documents
+
+```
+<out>\Markdown\README.md                    overview: program structure, block lists, hardware
+<out>\Markdown\<PLC>\Blocks\...\Name.md     one file per block, PLC data type and tag table,
+                                            in the same folders as the XML
+<out>\Documentation.html                    everything in one file; print to PDF from the browser
+```
+
+Each block page shows its folder, title and comment, which blocks it calls and is called
+by, its interface (variables with start values) and its code:
+
+- SCL blocks and SCL networks: the code as in TIA Portal.
+- FBD and LAD networks: SCL-like statements that do the same as the network, with the
+  network title and comment. For example, an S box behind an AND box becomes
+  `IF #a AND #b THEN #x := TRUE; END_IF;`. The overview explains the notation.
+- A network that the converter doesn't fully understand is not guessed: it is marked as
+  not converted and listed in the overview.
+
+The documents are for reading. Changes are always made, compiled and checked in TIA Portal.
+
 ## Code
 
 - `Program.cs`: command line
 - `Exporter.cs`: all Siemens Openness calls
 - `ExportIndex.cs`: `index.csv`
+- `Docs\`: the documents. They are made from the export folder only, without the Siemens API.
+  - `DocReader.cs` reads the export into the document model (`Model.cs`)
+  - `FbdConverter.cs` turns FBD/LAD networks into SCL-like text, `SclText.cs` writes SCL networks
+  - `DocContent.cs` decides what is shown; `MarkdownOut.cs` and `HtmlOut.cs` write it
 - `Gui\`: the window (`TiaPortalExportGui.exe`), which runs `TiaPortalExport.exe` without a
   console and shows its output. It doesn't use the Siemens API itself.
 - `TiaPortalExport.ico`: the program icon
