@@ -15,10 +15,14 @@ namespace TiaPortalExport.Docs
     class DocHmi
     {
         public string Name;
+        public string Device, DeviceType, OrderNumber;   // Device.json; null in older exports
         public readonly List<DocItem> Screens = new List<DocItem>();
         public readonly List<HmiTag> Tags = new List<HmiTag>();
         public DocItem TagPage;             // HMI tags and where they are used
         public int Skipped;                 // parts TIA Portal could not provide
+
+        // "HMI_RT_1 (Panel_1)": the HMI software with the device it runs on
+        public string Label { get { return string.IsNullOrEmpty(Device) || Device == Name ? Name : Name + " (" + Device + ")"; } }
     }
 
     class HmiScreen
@@ -73,6 +77,17 @@ namespace TiaPortalExport.Docs
             foreach (string dir in Directory.GetDirectories(root).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
             {
                 var hmi = new DocHmi { Name = Path.GetFileName(dir) };
+                string device = Path.Combine(dir, "Device.json");
+                if (File.Exists(device))
+                {
+                    var d = Json.DeserializeObject(File.ReadAllText(device)) as Dictionary<string, object>;
+                    hmi.Device = Str(d, "Device");
+                    hmi.DeviceType = Str(d, "Type");
+                    hmi.OrderNumber = Str(d, "OrderNumber");
+                    // "OrderNumber:6AV2 ...-0AX1/18.0.0.0" when no device item had an order number
+                    Match m = Regex.Match(Str(d, "TypeIdentifier") ?? "", "^OrderNumber:([^/]+)");
+                    if (hmi.OrderNumber == null && m.Success) hmi.OrderNumber = m.Groups[1].Value;
+                }
                 ReadTags(hmi, Path.Combine(dir, "Tags.json"));
                 string screens = Path.Combine(dir, "Screens");
                 if (Directory.Exists(screens))
@@ -182,7 +197,8 @@ namespace TiaPortalExport.Docs
             {
                 Type = Str(it, "$type"),
                 Name = Str(it, "Name"),
-                Text = Text(it, "Text"),
+                // check box, radio button and list items keep their labels in SelectionItems
+                Text = Text(it, "Text") ?? Join(AsList(Get(it, "SelectionItems")).Cast<object>().Select(s => Text(s as Dictionary<string, object>, "Text"))),
                 ContainedType = Str(it, "ContainedType"),
                 Screen = Str(it, "Screen") ?? Str(it, "ScreenName"),
                 IoType = Str(it, "IOFieldType"),
@@ -269,7 +285,7 @@ namespace TiaPortalExport.Docs
                     condition = from == to ? from : from + ".." + to;
                     if (Str(e, "RangeType") != null && Str(e, "RangeType") != "Range") condition = Str(e, "RangeType") + " " + condition;
                 }
-                string value = Str(e, "Value") ?? "";
+                string value = Str(e, "Value") ?? (Get(e, "Value") is Dictionary<string, object> ? "(not readable in TIA Portal V18)" : "");
                 if (Str(e, "Flashing") == "True") value += " (flashing" + (Str(e, "AlternateValue") != null ? " with " + Str(e, "AlternateValue") : "") + ")";
                 parts.Add(condition + " -> " + value);
             }
@@ -374,6 +390,12 @@ namespace TiaPortalExport.Docs
                 if (!string.IsNullOrEmpty(t)) return t;
             }
             return null;
+        }
+
+        static string Join(IEnumerable<string> texts)
+        {
+            var list = texts.Where(t => !string.IsNullOrEmpty(t)).ToList();
+            return list.Count == 0 ? null : string.Join(" / ", list);
         }
 
         static string Plain(string html)

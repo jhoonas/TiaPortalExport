@@ -19,19 +19,22 @@ namespace TiaPortalExport.Docs
 
         public static void Overview(DocHmi hmi, IDocOut o)
         {
-            o.Heading(2, "HMI " + hmi.Name, DocText.Slug("HMI " + hmi.Name));
+            o.Heading(2, "HMI " + hmi.Label, DocText.Slug("HMI " + hmi.Name));
             int items = hmi.Screens.Sum(s => s.Screen.Items.Count);
             int linked = hmi.Tags.Count(t => t.PlcData != null);
+            var hardware = new[] { hmi.DeviceType, hmi.OrderNumber }.Where(s => !string.IsNullOrEmpty(s)).ToList();
+            string runsOn = string.IsNullOrEmpty(hmi.Device) ? "" :
+                " on " + hmi.Device + (hardware.Count > 0 ? " (" + string.Join(", ", hardware) + ")" : "");
             o.Paragraph(Inline.Line(
-                Inline.T("WinCC Unified. " + hmi.Screens.Count + " screens with " + items + " items, " + hmi.Tags.Count +
+                Inline.T("WinCC Unified" + runsOn + ". " + hmi.Screens.Count + " screens with " + items + " items, " + hmi.Tags.Count +
                          " HMI tags (" + linked + " connected to PLC tags). Each screen page lists what its items show or do: " +
                          "tag connections, scripts and faceplates. "),
                 Inline.Link("HMI tags and where they are used", hmi.TagPage), Inline.T(".")));
             o.Note(Inline.Line(Inline.T(
                 "TIA Portal V18 does not provide everything: global script modules (which scripts import functions from) " +
                 "and the content of faceplate types can't be read, so a faceplate is shown with its type and connections only." +
-                (hmi.Skipped > 0 ? " A few details make TIA Portal V18 stop when they are read (events on faceplate connections, " +
-                                   "one detail of the PLC connection); they were skipped and are marked \"$skipped\" in the JSON files." : ""))), false);
+                (hmi.Skipped > 0 ? " Some details make TIA Portal V18 stop when they are read (for example events on faceplate " +
+                                   "connections); they were skipped and are marked \"$skipped\" in the JSON files." : ""))), false);
 
             o.Heading(3, "Screens", ScreensAnchor(hmi));
             var tree = new List<KeyValuePair<int, IList<Inline>>>();
@@ -103,7 +106,7 @@ namespace TiaPortalExport.Docs
 
             var facts = new List<KeyValuePair<string, IList<Inline>>>();
             Action<string, IList<Inline>> add = (k, v) => facts.Add(new KeyValuePair<string, IList<Inline>>(k, v));
-            add("HMI", Inline.Line(Inline.T(hmi.Name)));
+            add("HMI", Inline.Line(Inline.T(hmi.Label)));
             add("Folder", Inline.Line(Inline.T(page.Entry.Folder.Length == 0 ? "(top level)" : page.Entry.Folder.Replace("/", " / "))));
             if (s.Number != null && s.Number != "0") add("Screen number", Inline.Line(Inline.T(s.Number)));
             if (s.Size != null) add("Size", Inline.Line(Inline.T(s.Size)));
@@ -184,11 +187,18 @@ namespace TiaPortalExport.Docs
                 foreach (HmiDyn d in i.Dyns.Where(d => d.Property == ProcessValue))
                     rows.Add(Inline.Line(Inline.T(i.Name), Inline.T(KindName(i.Type)), Inline.T(d.Kind == "Tag" ? d.Tag : "script"),
                         Inline.T(d.PlcTag ?? ""), Inline.T(Access(i, d)),
-                        Inline.T(string.Join("; ", new[] { i.Format, i.ResourceList != null ? "texts from " + i.ResourceList : null, d.Mapping }
+                        Inline.T(string.Join("; ", new[] { i.Format, i.ResourceList != null ? "texts from " + i.ResourceList : null, d.Mapping,
+                                                           Selection(i) && i.Text != null ? "\"" + i.Text + "\"" : null }
                                                        .Where(x => !string.IsNullOrEmpty(x))))));
             if (rows.Count == 0) return;
             o.Heading(2, "Values");
             o.Table(new[] { "Item", "Kind", "HMI tag", "PLC tag", "Access", "Format / values" }, rows);
+        }
+
+        // Check boxes and radio buttons: their label belongs with the value they set.
+        static bool Selection(HmiItem i)
+        {
+            return i.Type != null && (i.Type.Contains("CheckBox") || i.Type.Contains("RadioButton"));
         }
 
         static string Access(HmiItem i, HmiDyn d)

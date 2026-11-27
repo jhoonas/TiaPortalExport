@@ -122,10 +122,14 @@ tag connection (with its value mapping), event and script of every object. The H
 only read, and it is not listed in `index.csv`, so the export layout stays the same.
 
 Limits of TIA Portal V18: global script modules and the content of faceplate types can't
-be read, and some details make TIA Portal stop when they are read. Those are skipped and
-marked `"$skipped"`; more can be listed in `HmiSkip.txt` next to `TiaPortalExport.exe`
-(`TypeName.Member`, `*.Member` or `Collection/Member`, one per line). Classic HMI devices
-(Comfort/Advanced panels) are not exported.
+be read, and some details make TIA Portal stop when they are read. The known ones are
+skipped and marked `"$skipped"`; more can be listed in `HmiSkip.txt` next to
+`TiaPortalExport.exe` (`TypeName.Member`, `*.Member`, `Collection/Member` or
+`OuterType>TypeName.Member` for inside an object of that type, one per line).
+If TIA Portal stops on a new one, the exporter starts it again, opens the project again,
+skips that place (also marked `"$skipped"`, and listed at the end of the log) and goes on.
+Unified Comfort Panels (MTP…) are WinCC Unified too and are exported. Classic HMI devices
+(Comfort/Advanced panels with WinCC Comfort/Advanced) are not.
 
 ## Documents
 

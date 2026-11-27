@@ -65,6 +65,9 @@ namespace TiaPortalExport
     // Everything that uses the Siemens API is in this class.
     static class Exporter
     {
+        // The running TIA Portal. It is replaced if TIA Portal stops during the HMI export.
+        static TiaPortal tia;
+
         // Exports each project into its folder with one TIA Portal instance.
         // Returns the number of objects that failed to export.
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -72,11 +75,11 @@ namespace TiaPortalExport
         {
             int failures = 0;
             Console.WriteLine("Starting TIA Portal V18 without user interface (this can take a minute)...");
-            TiaPortal tia = new TiaPortal(TiaPortalMode.WithoutUserInterface);
+            tia = new TiaPortal(TiaPortalMode.WithoutUserInterface);
             try
             {
                 for (int i = 0; i < projects.Length; i++)
-                    failures += ExportProject(tia, projects[i], outDirs[i], hmi);
+                    failures += ExportProject(projects[i], outDirs[i], hmi);
             }
             finally
             {
@@ -86,7 +89,7 @@ namespace TiaPortalExport
             return failures;
         }
 
-        static int ExportProject(TiaPortal tia, string projectPath, string outDir, bool hmi)
+        static int ExportProject(string projectPath, string outDir, bool hmi)
         {
             var run = new ExportRun(outDir);
             Directory.CreateDirectory(run.Root);
@@ -95,31 +98,7 @@ namespace TiaPortalExport
             Project project = null;
             try
             {
-                if (Path.GetExtension(projectPath).Equals(".zap18", StringComparison.OrdinalIgnoreCase))
-                {
-                    Console.WriteLine("Retrieving archive " + projectPath + " ...");
-                    retrieveDir = NewRetrieveDir();
-                    try
-                    {
-                        project = tia.Projects.Retrieve(new FileInfo(projectPath), new DirectoryInfo(retrieveDir));
-                    }
-                    catch (Exception ex)
-                    {
-                        // Seen once with an archive that contains another .zap18: "Access to the path
-                        // ... was denied" right after extracting. The same archive retrieved fine
-                        // on the next try, so try once more before giving up.
-                        Console.WriteLine("Retrieve failed, trying once more in 15 s: " + ex.Message.Trim());
-                        Util.TryDeleteDirectory(retrieveDir);
-                        System.Threading.Thread.Sleep(15000);
-                        retrieveDir = NewRetrieveDir();
-                        project = tia.Projects.Retrieve(new FileInfo(projectPath), new DirectoryInfo(retrieveDir));
-                    }
-                }
-                else
-                {
-                    Console.WriteLine("Opening " + projectPath + " ...");
-                    project = tia.Projects.Open(new FileInfo(projectPath));
-                }
+                project = OpenProject(projectPath, ref retrieveDir);
 
                 Console.WriteLine("Exporting project '" + project.Name + "' to " + run.Root);
                 foreach (Device device in AllDevices(project))
@@ -135,7 +114,8 @@ namespace TiaPortalExport
                 }
                 ExportHardware(run, project);
                 ExportIndex.Write(run.Root, run.Entries);
-                if (hmi) HmiExporter.Export(run, project, AllDevices(project));   // not in index.csv
+                if (hmi)    // not in index.csv
+                    HmiExporter.Export(run, project, () => project = Restart(projectPath, ref retrieveDir));
             }
             finally
             {
@@ -149,6 +129,45 @@ namespace TiaPortalExport
                 if (retrieveDir != null) Util.TryDeleteDirectory(retrieveDir); // also after a failed retrieve
             }
             return run.Failures;
+        }
+
+        // A .zap18 archive is retrieved into a new temporary folder; a project file is opened.
+        static Project OpenProject(string projectPath, ref string retrieveDir)
+        {
+            if (!Path.GetExtension(projectPath).Equals(".zap18", StringComparison.OrdinalIgnoreCase))
+            {
+                Console.WriteLine("Opening " + projectPath + " ...");
+                return tia.Projects.Open(new FileInfo(projectPath));
+            }
+            Console.WriteLine("Retrieving archive " + projectPath + " ...");
+            retrieveDir = NewRetrieveDir();
+            try
+            {
+                return tia.Projects.Retrieve(new FileInfo(projectPath), new DirectoryInfo(retrieveDir));
+            }
+            catch (Exception ex)
+            {
+                // Seen once with an archive that contains another .zap18: "Access to the path
+                // ... was denied" right after extracting. The same archive retrieved fine
+                // on the next try, so try once more before giving up.
+                Console.WriteLine("Retrieve failed, trying once more in 15 s: " + ex.Message.Trim());
+                Util.TryDeleteDirectory(retrieveDir);
+                System.Threading.Thread.Sleep(15000);
+                retrieveDir = NewRetrieveDir();
+                return tia.Projects.Retrieve(new FileInfo(projectPath), new DirectoryInfo(retrieveDir));
+            }
+        }
+
+        // TIA Portal stopped while the HMI was read: start it again and open the project again
+        // (an archive is retrieved again, into a new folder). Nothing has been changed, so
+        // nothing is lost.
+        static Project Restart(string projectPath, ref string retrieveDir)
+        {
+            try { tia.Dispose(); } catch (Exception) { }
+            if (retrieveDir != null) { Util.TryDeleteDirectory(retrieveDir); retrieveDir = null; }
+            Console.WriteLine("Starting TIA Portal again (this can take a minute)...");
+            tia = new TiaPortal(TiaPortalMode.WithoutUserInterface);
+            return OpenProject(projectPath, ref retrieveDir);
         }
 
         static string NewRetrieveDir()
@@ -271,7 +290,7 @@ namespace TiaPortalExport
         }
 
         // Devices can sit at the top level or inside device folders.
-        static IEnumerable<Device> AllDevices(Project project)
+        internal static IEnumerable<Device> AllDevices(Project project)
         {
             foreach (Device d in project.Devices) yield return d;
             foreach (DeviceUserGroup g in project.DeviceGroups)

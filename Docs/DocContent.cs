@@ -32,10 +32,10 @@ namespace TiaPortalExport.Docs
             }
             foreach (DocHmi hmi in p.Hmis)
             {
-                o.Section(hmi.Name + ": HMI screens", DocText.Slug("hmi " + hmi.Name + " screens"));
+                o.Section(hmi.Label + ": HMI screens", DocText.Slug("hmi " + hmi.Name + " screens"));
                 Func<string, DocItem> resolve = data => DocReader.PlcBlockOf(p, data);
                 foreach (DocItem s in hmi.Screens) HmiDocs.ScreenPage(hmi, s, o, resolve);
-                o.Section(hmi.Name + ": HMI tags", DocText.Slug("hmi " + hmi.Name + " tags"));
+                o.Section(hmi.Label + ": HMI tags", DocText.Slug("hmi " + hmi.Name + " tags"));
                 HmiDocs.TagPage(hmi, o, resolve);
             }
         }
