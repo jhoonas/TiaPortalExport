@@ -93,6 +93,8 @@ namespace TiaPortalExport.Docs
         public bool OrderNote;
         public string OrderDetail;
         public bool Empty;
+        public FbdDrawing Diagram;          // FBD networks: the picture
+        public string DiagramProblem;       // the picture could not be made, and why
     }
 
     class TagRow

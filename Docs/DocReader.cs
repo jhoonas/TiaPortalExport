@@ -173,6 +173,11 @@ namespace TiaPortalExport.Docs
                     net.OrderNote = code.OrderNote;
                     net.OrderDetail = code.OrderDetail;
                     net.Empty = code.Problem == null && code.Lines.Count == 0;
+                    if (!net.Empty && (net.Language == "FBD" || net.Language == "F_FBD"))
+                    {
+                        try { net.Diagram = FbdDiagram.Draw(content); }
+                        catch (Exception ex) { net.DiagramProblem = ex.GetType().Name + ": " + ex.Message; }
+                    }
                     break;
                 case "StructuredText":
                     try { net.Code = SclText.Lines(content); net.Empty = net.Code.Count == 0; }

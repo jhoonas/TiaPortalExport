@@ -40,6 +40,7 @@ namespace TiaPortalExport.Docs
         void Text(string text);                       // a TIA comment: line breaks kept
         void Facts(IList<KeyValuePair<string, IList<Inline>>> facts);
         void Code(IList<string> lines, string collapsedTitle = null, string language = "scl");
+        void Diagram(FbdDrawing d, string title, string name, bool open);   // name: unique on the page, e.g. "NW3"
         void Note(IList<Inline> parts, bool warning);
         void Table(IList<string> header, IList<IList<Inline>> rows);
         void Tree(IList<KeyValuePair<int, IList<Inline>>> items);

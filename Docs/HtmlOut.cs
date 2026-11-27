@@ -95,6 +95,13 @@ namespace TiaPortalExport.Docs
             body.Append("<div class=\"note").Append(warning ? " warn" : "").Append("\">").Append(Inlines(parts)).Append("</div>\n");
         }
 
+        // Inside <details>: a closed one is not laid out by the browser, so many diagrams cost little.
+        public void Diagram(FbdDrawing d, string title, string name, bool open)
+        {
+            body.Append("<details class=\"fbd\"").Append(open ? " open" : "").Append("><summary>").Append(E(title)).Append("</summary>")
+                .Append("<div class=\"fbd\" title=\"Click: real size / fit to page\">").Append(d.Svg(false)).Append("</div></details>\n");
+        }
+
         public void Table(IList<string> header, IList<IList<Inline>> rows)
         {
             body.Append("<table>\n<thead><tr>");
@@ -253,6 +260,21 @@ code { font: 13px/1.45 Consolas, 'Cascadia Mono', 'Courier New', monospace; }
 p code, dd code, td code { background:var(--code); padding:1px 4px; border-radius:4px; font-size:12.5px; }
 .k { color:var(--k); font-weight:600; } .c { color:var(--c); font-style:italic; } .s { color:var(--s); } .g { color:var(--g); } .l { color:var(--l); }
 details > summary { cursor:pointer; color:var(--link); margin:4px 0; }
+details.fbd { margin:-6px 0 14px; }
+details.fbd > summary { font-size:13.5px; }
+div.fbd { overflow-x:auto; border:1px solid var(--line); border-radius:6px; background:#fff; padding:4px; margin-top:4px; cursor:zoom-out; }
+div.fbd.fit { cursor:zoom-in; }
+div.fbd.fit svg { max-width:100%; height:auto; }
+svg.fbd { display:block; }
+svg.fbd text { font:12px Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace; fill:var(--text); }
+svg.fbd .w { stroke:#57606a; fill:none; stroke-width:1.2; }
+svg.fbd .b { fill:#f6f8fa; stroke:var(--text); stroke-width:1.2; }
+svg.fbd .n { fill:#fff; stroke:var(--text); stroke-width:1.2; }
+svg.fbd .j { fill:#57606a; }
+svg.fbd .h { font-weight:700; }
+svg.fbd .ty, svg.fbd .p { font-size:10.5px; fill:var(--muted); }
+svg.fbd .ol { fill:var(--l); } svg.fbd .og { fill:var(--g); } svg.fbd .oc { fill:var(--s); }
+svg.fbd .x { fill:var(--link); font-weight:700; }
 .note { background:var(--note); border-left:4px solid var(--noteline); padding:6px 10px; margin:8px 0 12px; font-size:14px; }
 .note.warn { background:var(--warn); border-left-color:var(--warnline); }
 table { border-collapse:collapse; margin:6px 0 16px; font-size:13.5px; }
@@ -279,6 +301,11 @@ ul.tree li { margin:1px 0; }
 ";
 
         const string Script = @"
+// A click on a diagram switches between its real size and the width of the page.
+document.addEventListener('click', function (e) {
+  var d = e.target.closest ? e.target.closest('div.fbd') : null;
+  if (d) d.classList.toggle('fit');
+});
 (function () {
   var box = document.getElementById('filter');
   if (!box) return;

@@ -137,6 +137,7 @@ Unified Comfort Panels (MTP…) are WinCC Unified too and are exported. Classic 
 <out>\Markdown\README.md                    overview: program structure, block lists, hardware
 <out>\Markdown\<PLC>\Blocks\...\Name.md     one file per block, PLC data type and tag table,
                                             in the same folders as the XML
+<out>\Markdown\diagrams\<PLC>\Name_NW3.svg  the diagram of each FBD network
 <out>\Documentation.html                    everything in one file; print to PDF from the browser
 ```
 
@@ -149,6 +150,11 @@ by, its interface (variables with start values) and its code:
   `IF #a AND #b THEN #x := TRUE; END_IF;`. The overview explains the notation.
 - A network that the converter doesn't fully understand is not guessed: it is marked as
   not converted and listed in the overview.
+- FBD networks also have a diagram, drawn from the export in the style of TIA Portal's FBD
+  editor: boxes, operands at the pins, negations and branches. In the HTML document it is
+  under "Diagram" below the text (open for networks that are not converted); a click
+  switches between real size and page width. Every box, operand and connection of the
+  network is in it, but the layout is not the one in TIA Portal.
 
 With an HMI export, the documents also have one page per HMI screen: its faceplates with
 their connections, values (HMI tag, PLC tag, read or write), buttons and events with their
@@ -166,6 +172,7 @@ The documents are for reading. Changes are always made, compiled and checked in 
 - `Docs\`: the documents. They are made from the export folder only, without the Siemens API.
   - `DocReader.cs` reads the export into the document model (`Model.cs`)
   - `FbdConverter.cs` turns FBD/LAD networks into SCL-like text, `SclText.cs` writes SCL networks
+  - `FbdDiagram.cs` draws FBD networks as SVG diagrams
   - `HmiReader.cs` reads the HMI export, `HmiDocs.cs` writes its pages
   - `DocContent.cs` decides what is shown; `MarkdownOut.cs` and `HtmlOut.cs` write it
 - `Gui\`: the window (`TiaPortalExportGui.exe`), which runs `TiaPortalExport.exe` without a

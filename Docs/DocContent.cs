@@ -228,6 +228,13 @@ namespace TiaPortalExport.Docs
                 "Every part of a condition is evaluated, as in the network: a P_TRIG or N_TRIG inside an AND " +
                 "updates its memory bit even when another input is FALSE. " +
                 "A network that the converter does not fully understand is not guessed: it is marked as not converted.")));
+            o.Paragraph(Inline.Line(Inline.T(
+                "Each FBD network also has a diagram (under \"Diagram\", open for networks that are not converted), drawn " +
+                "from the export like in TIA Portal's FBD editor: inputs on the left, outputs on the right, the operand of " +
+                "=, S, R, SR and RS boxes above the box, the edge memory of P and N boxes below it, the instance of a timer " +
+                "or FB above it, and a small circle for a negated pin. Where a box output would need a long wire, the output " +
+                "and the inputs it feeds carry the same number, e.g. (1). The layout is not the one in TIA Portal, " +
+                "but every box, operand and connection of the network is in it.")));
         }
 
         static void NotConverted(DocProject p, IDocOut o)
@@ -332,11 +339,15 @@ namespace TiaPortalExport.Docs
             if (!string.IsNullOrEmpty(n.Comment)) o.Text(n.Comment);
             if (n.Problem != null)
             {
-                o.Note(Inline.Line(Inline.T("Not converted: " + n.Problem + ". The network is in the XML export; check it in TIA Portal.")), true);
+                o.Note(Inline.Line(Inline.T("Not converted: " + n.Problem + ". " + (n.Diagram != null
+                    ? "The diagram below shows the network; check it in TIA Portal."
+                    : "The network is in the XML export; check it in TIA Portal."))), true);
+                if (n.Diagram != null) o.Diagram(n.Diagram, "Diagram", "NW" + n.Number, true);
                 return;
             }
             if (n.Empty) { o.Paragraph(Inline.Line(Inline.T("(empty)"))); return; }
             o.Code(n.Code);
+            if (n.Diagram != null) o.Diagram(n.Diagram, "Diagram", "NW" + n.Number, false);
         }
 
         static void TagTable(DocItem t, IDocOut o)
