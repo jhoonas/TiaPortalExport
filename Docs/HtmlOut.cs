@@ -96,7 +96,7 @@ namespace TiaPortalExport.Docs
         }
 
         // Inside <details>: a closed one is not laid out by the browser, so many diagrams cost little.
-        public void Diagram(FbdDrawing d, string title, string name, bool open)
+        public void Diagram(ISvgPicture d, string title, string name, bool open)
         {
             body.Append("<details class=\"fbd\"").Append(open ? " open" : "").Append("><summary>").Append(E(title)).Append("</summary>")
                 .Append("<div class=\"fbd\" title=\"Click: real size / fit to page\">").Append(d.Svg(false)).Append("</div></details>\n");
@@ -275,6 +275,19 @@ svg.fbd .h { font-weight:700; }
 svg.fbd .ty, svg.fbd .p { font-size:10.5px; fill:var(--muted); }
 svg.fbd .ol { fill:var(--l); } svg.fbd .og { fill:var(--g); } svg.fbd .oc { fill:var(--s); }
 svg.fbd .x { fill:var(--link); font-weight:700; }
+svg.graph { display:block; }
+svg.graph text { font:12px Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace; fill:var(--text); }
+svg.graph .gs, svg.graph .gl { font-size:10.5px; fill:var(--muted); }
+svg.graph .gt { font-weight:700; }
+svg.graph .ge { stroke:#8c959f; fill:none; stroke-width:1.2; }
+svg.graph .ge.d { stroke:#8250df; stroke-dasharray:5 3; }
+svg.graph .ga { fill:#8c959f; } svg.graph .ga.d { fill:#8250df; }
+svg.graph .n { stroke-width:1.2; }
+svg.graph .ob { fill:#ddf4ff; stroke:#0969da; } svg.graph .fb { fill:#dafbe1; stroke:#1a7f37; } svg.graph .fc { fill:#fff8c5; stroke:#9a6700; }
+svg.graph .db { fill:#fbefff; stroke:#8250df; } svg.graph .idb { fill:#fbefff; stroke:#a475f9; } svg.graph .tag { fill:#f6f8fa; stroke:#57606a; }
+svg.graph .more { fill:#fff; stroke:#8c959f; stroke-dasharray:3 2; }
+svg.graph .shared { fill-opacity:.45; } svg.graph .self { stroke-width:2.6; } svg.graph .off { opacity:.55; stroke-dasharray:4 2; }
+svg.graph a:hover rect { stroke-width:2.4; }
 .note { background:var(--note); border-left:4px solid var(--noteline); padding:6px 10px; margin:8px 0 12px; font-size:14px; }
 .note.warn { background:var(--warn); border-left-color:var(--warnline); }
 table { border-collapse:collapse; margin:6px 0 16px; font-size:13.5px; }

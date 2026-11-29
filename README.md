@@ -138,6 +138,7 @@ Unified Comfort Panels (MTP…) are WinCC Unified too and are exported. Classic 
 <out>\Markdown\<PLC>\Blocks\...\Name.md     one file per block, PLC data type and tag table,
                                             in the same folders as the XML
 <out>\Markdown\diagrams\<PLC>\Name_NW3.svg  the diagram of each FBD network
+<out>\Markdown\diagrams\<PLC>\Name_connections.svg, Name_users.svg, README_calls.svg: the charts
 <out>\Documentation.html                    everything in one file; print to PDF from the browser
 ```
 
@@ -156,6 +157,26 @@ by, its interface (variables with start values) and its code:
   switches between real size and page width. Every box, operand and connection of the
   network is in it, but the layout is not the one in TIA Portal.
 
+Charts of the program:
+
+- Call chart (overview): every block called from an OB, each once, OBs on the left, then
+  what they call. Blocks of one folder with the same callers and callees are one box (a
+  folder of valve FCs), blocks called from three or more places are lighter (libraries).
+- Connections (each block page): who calls the block and what it calls (solid lines), and
+  the data it shares with other blocks (dashed): which blocks write what it reads, and
+  which read what it writes, through which DB or tag table. "Data used" at the end of the
+  page lists the variables, read or written, with the other blocks that use them.
+- Used in the program (each DB and tag table page): which blocks write and which read
+  each variable.
+- A block that no OB calls (directly or through other blocks) is marked "not called": its
+  code does not run. The main block of an F-runtime group counts as called.
+
+Read and write come from the code: in FBD/LAD an operand at a box input is read, at a box
+output (or the operand of an =, S, R box) written; in SCL an operand before `:=` is written,
+after `=>` in a call written. An FB's own variables count as the variables of each of its
+instance DBs, so a block that reads `"Tank_FB_DB".Level` is connected to the FB that writes
+`#Level`. Array elements count as the whole array.
+
 With an HMI export, the documents also have one page per HMI screen: its faceplates with
 their connections, values (HMI tag, PLC tag, read or write), buttons and events with their
 scripts, dynamic properties, screen windows and texts. A page of HMI tags shows which
@@ -173,6 +194,8 @@ The documents are for reading. Changes are always made, compiled and checked in 
   - `DocReader.cs` reads the export into the document model (`Model.cs`)
   - `FbdConverter.cs` turns FBD/LAD networks into SCL-like text, `SclText.cs` writes SCL networks
   - `FbdDiagram.cs` draws FBD networks as SVG diagrams
+  - `DataUse.cs` finds what each block reads and writes; `ProgramDocs.cs` makes the call
+    chart, the connections and the data tables; `GraphSvg.cs` lays out and draws the charts
   - `HmiReader.cs` reads the HMI export, `HmiDocs.cs` writes its pages
   - `DocContent.cs` decides what is shown; `MarkdownOut.cs` and `HtmlOut.cs` write it
 - `Gui\`: the window (`TiaPortalExportGui.exe`), which runs `TiaPortalExport.exe` without a

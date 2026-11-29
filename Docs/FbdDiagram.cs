@@ -24,7 +24,7 @@ using System.Xml.Linq;
 
 namespace TiaPortalExport.Docs
 {
-    class FbdDrawing
+    class FbdDrawing : ISvgPicture
     {
         public string Body;                         // SVG elements, without the <svg> element
         public double Left, Width, Height;

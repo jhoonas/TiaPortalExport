@@ -128,17 +128,25 @@ namespace TiaPortalExport.Docs
         static void CallTree(DocPlc plc, IDocOut o)
         {
             var byName = BlocksByName(plc);
-            var obs = plc.Blocks.Where(b => b.Entry.Type == "OB").ToList();
+            var obs = plc.Blocks.Where(DataFlow.Root).ToList();      // OBs, and F-runtime group main blocks
             if (obs.Count == 0) return;
             o.Heading(3, "Program structure", Anchor(plc, "program structure"));
-            o.Paragraph(Inline.Line(Inline.T("Calls starting from each organization block (OB). A block that appears again is not expanded a second time.")));
+            GraphPicture chart = ProgramDocs.CallChart(plc);
+            if (chart != null)
+            {
+                o.Paragraph(Inline.Line(Inline.T("The call chart shows every block called from an OB once, the OBs on the left and what they call to the right " +
+                    "(an OB's calls from top to bottom in the order of its code; x2 = called twice). Lighter boxes are called from three or more blocks, " +
+                    "usually library blocks. Each block page has a chart of its own connections, including data. Click a box to go to its block.")));
+                o.Diagram(chart, "Call chart", "calls", true);
+            }
+            o.Paragraph(Inline.Line(Inline.T("Calls starting from each organization block (OB) and F-runtime group main block. " +
+                "A block that appears again is not expanded a second time.")));
             var items = new List<KeyValuePair<int, IList<Inline>>>();
             var expanded = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
             foreach (DocItem ob in obs) AddCalls(ob, 0, byName, expanded, items, new HashSet<string>());
             o.Tree(items);
 
-            var reached = new HashSet<string>(expanded, System.StringComparer.OrdinalIgnoreCase);
-            var unused = plc.Blocks.Where(b => (b.Entry.Type == "FB" || b.Entry.Type == "FC") && !reached.Contains(b.Name)).ToList();
+            var unused = plc.Blocks.Where(ProgramDocs.FlowOf(plc).NotCalled).ToList();
             if (unused.Count > 0)
             {
                 var line = new List<Inline> { Inline.T("FBs and FCs not called from any OB: ") };
@@ -178,7 +186,7 @@ namespace TiaPortalExport.Docs
             o.Heading(3, "Program blocks", Anchor(plc, "program blocks"));
             foreach (var folder in plc.Blocks.GroupBy(b => b.Entry.Folder))
             {
-                o.Heading(4, folder.Key.Length == 0 ? "Program blocks (top level)" : folder.Key.Replace("/", " / "));
+                o.Heading(4, folder.Key.Length == 0 ? "Program blocks (top level)" : folder.Key.Replace("/", " / "), Anchor(plc, "folder " + folder.Key));
                 o.Table(new[] { "Block", "Language", "Title / comment" },
                     folder.Select(b => (IList<Inline>)Inline.Line(BlockLink(b), Inline.T(b.Entry.Language), Inline.T(Summary(b)))).ToList());
             }
@@ -267,7 +275,10 @@ namespace TiaPortalExport.Docs
             else if (i.Entry.XmlFile.Length == 0)
                 o.Note(Inline.Line(Inline.T("Not exported (" + i.Entry.Status + ").")), true);
 
-            if (i.Entry.Category == "Tag table") { TagTable(i, o); o.EndPage(); return; }
+            if (i.Entry.Category == "Tag table") { TagTable(i, o); ProgramDocs.Users(plc, i, o); o.EndPage(); return; }
+
+            bool code = i.Entry.Type == "OB" || i.Entry.Type == "FB" || i.Entry.Type == "FC";
+            if (code) ProgramDocs.Connections(plc, i, o);
 
             bool voidOnly = i.Interface != null && string.Join("\n", i.Interface) == "VAR_RETURN\n   Ret_Val : Void;\nEND_VAR";
             if (i.Interface != null && i.Interface.Count > 0 && !voidOnly)
@@ -297,6 +308,8 @@ namespace TiaPortalExport.Docs
             {
                 foreach (DocNetwork n in i.Networks) Network(i, n, o);
             }
+            if (code) ProgramDocs.DataTable(plc, i, o);
+            else if (i.IsBlock) ProgramDocs.Users(plc, i, o);
             o.EndPage();
         }
 

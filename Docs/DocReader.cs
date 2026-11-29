@@ -61,6 +61,7 @@ namespace TiaPortalExport.Docs
                 Console.WriteLine("WARNING: the HMI export could not be read: " + ex.Message);
             }
             LinkCalls(project);
+            foreach (DocPlc plc in project.Plcs) DataUse.ResolveParams(plc);
             LinkHmi(project);
             AssignPaths(project);
             return project;
@@ -141,15 +142,24 @@ namespace TiaPortalExport.Docs
             foreach (XElement call in block.Descendants().Where(x => x.Name.LocalName == "CallInfo"))
             {
                 string name = (string)call.Attribute("Name");
+                XElement inst = Scl.Child(call, "Instance");
                 if (name == null && (string)call.Attribute("BlockType") == "FC")
                 {
                     // An FC called in SCL: the block name is stored like an operand.
-                    XElement inst = Scl.Child(call, "Instance");
                     XElement comp = inst == null ? null : Scl.Child(inst, "Component");
                     name = comp == null ? null : (string)comp.Attribute("Name");
+                    inst = null;
                 }
-                if (name != null) item.Calls.Add(name);
+                if (name == null) continue;
+                item.Calls.Add(name);
+                item.CallOrder.Add(name);
+                if (inst != null && (string)inst.Attribute("Scope") == "GlobalVariable")
+                {
+                    XElement comp = Scl.Child(inst, "Component");
+                    if (comp != null) item.CallInstances.Add(new KeyValuePair<string, string>(name, (string)comp.Attribute("Name")));
+                }
             }
+            DataUse.Collect(block, item);
         }
 
         static DocNetwork ReadNetwork(XElement unit, int number)
@@ -331,16 +341,26 @@ namespace TiaPortalExport.Docs
                 .Concat(project.Hmis.Select(h => new { Name = h.Name, Items = h.Screens.Concat(new[] { h.TagPage }) }));
             foreach (var plc in groups)
             {
+                // The folder of an item that was not exported (know-how protected, failed): the
+                // folder of an exported item in the same TIA folder. TIA folder names can contain
+                // "/" ("MFC / MFM"), so the Folder column can't simply be split.
+                var dirs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (DocItem item in plc.Items.Where(i => i.Entry.XmlFile.Length > 0))
+                    dirs[item.Entry.Category + "|" + item.Entry.Folder] = Path.GetDirectoryName(item.Entry.XmlFile).Replace('\\', '/');
                 foreach (DocItem item in plc.Items)
                 {
-                    string rel;
+                    string rel, dir;
                     if (item.Entry.XmlFile.Length > 0)
                         rel = Path.ChangeExtension(item.Entry.XmlFile, ".md").Replace('\\', '/');
+                    else if (dirs.TryGetValue(item.Entry.Category + "|" + item.Entry.Folder, out dir))
+                        rel = dir + "/" + Util.Safe(item.Name) + ".md";
                     else
                     {
                         string area = item.Entry.Category == "Block" ? "Blocks" : item.Entry.Category == "Tag table" ? "Tags" : "Types";
                         var parts = new List<string> { Util.Safe(plc.Name), area };
-                        if (item.Entry.Folder.Length > 0) parts.AddRange(item.Entry.Folder.Split('/').Select(Util.Safe));
+                        // "/" between folders has no spaces around it; " / " belongs to a folder name
+                        if (item.Entry.Folder.Length > 0)
+                            parts.AddRange(Regex.Split(item.Entry.Folder, "(?<! )/(?! )").Select(f => Util.Safe(f).Trim().TrimEnd('.')));
                         parts.Add(Util.Safe(item.Name) + ".md");
                         rel = string.Join("/", parts);
                     }

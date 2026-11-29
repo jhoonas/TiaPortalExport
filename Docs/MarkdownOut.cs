@@ -76,10 +76,10 @@ namespace TiaPortalExport.Docs
 
         // The picture is a .svg file in one flat folder per PLC, Markdown\diagrams\<PLC>\<block>_NW3.svg
         // (block names are unique in a PLC; next to the page the path could get too long for Windows).
-        public void Diagram(FbdDrawing d, string title, string name, bool open)
+        public void Diagram(ISvgPicture d, string title, string name, bool open)
         {
             string stem = Path.GetFileNameWithoutExtension(page.Substring(page.LastIndexOf('/') + 1));
-            string file = "diagrams/" + page.Split('/')[0] + "/" + stem + "_" + name + ".svg";
+            string file = "diagrams/" + (page.Contains("/") ? page.Split('/')[0] + "/" : "") + stem + "_" + name + ".svg";
             string full = Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(full));
             File.WriteAllText(full, d.Svg(true), new UTF8Encoding(false));

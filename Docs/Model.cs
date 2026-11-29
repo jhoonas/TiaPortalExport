@@ -53,6 +53,16 @@ namespace TiaPortalExport.Docs
         public HmiScreen Screen;            // HMI screen page
         public readonly List<DocItem> HmiScreens = new List<DocItem>();   // block: HMI screens that use its data
 
+        // Data use (DataUse.cs): what the block's own code reads and writes, by variable path
+        // ("\"Tank_DB\".Level.Max", "#Motor.Running"); top-level interface
+        // members with their section (Input, Output, InOut, Static, Temp, Constant, Return);
+        // and the global instance DB of each FB call.
+        public readonly Dictionary<string, DataAccess> Data = new Dictionary<string, DataAccess>(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, string> Sections = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public readonly List<KeyValuePair<string, string>> CallInstances = new List<KeyValuePair<string, string>>();
+        public readonly List<string> CallOrder = new List<string>();   // callees in the order of the code, with repeats
+        internal readonly List<string[]> PendingParams = new List<string[]>();   // while reading: { path, callee, parameter }
+
         public string Name { get { return Entry.Name; } }
 
         public bool IsBlock { get { return Entry.Category == "Block"; } }
