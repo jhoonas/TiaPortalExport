@@ -78,9 +78,21 @@ documents could not be written.
 <out>\<PLC>\Blocks\<TIA folders>\Name.xml   + .scl / .awl / .db for SCL, STL and global DBs
 <out>\<PLC>\Types\                          PLC data types (.xml + .udt)
 <out>\<PLC>\Tags\                           tag tables (.xml)
+<out>\<PLC>\Alarms\TextLists - *.csv        PLC text lists and their entries
+<out>\<PLC>\Alarms\AlarmTexts.csv           PLC alarm instances (Program_Alarm ...)
+<out>\ProjectTexts.csv                      every text of the project (see below)
 <out>\Hardware.aml                          hardware configuration (AutomationML)
 <out>\index.csv                             one line per exported object
 ```
+
+TIA Portal exports alarm texts, text lists and project texts only as Excel files, whose
+bytes change with every export; they are kept as CSV (UTF-8, opens in Excel), so the same
+project gives the same files. `ProjectTexts.csv` is TIA Portal's "Export project texts" in
+the reference language and one other project language, sorted by the path of each text,
+without TIA's internal ID column: alarm texts of FBs and of each instance, PLC and HMI text
+lists, comments, HMI screen texts. Not exported by TIA Portal V18: the alarm class an FB
+sets for its alarms, alarm numbers, and the value each entry of an HMI text list stands for.
+These files are not in `index.csv`.
 
 - Blocks and PLC data types are exported as SimaticML XML. SCL and STL blocks, global DBs
   and PLC data types are also generated as source text. LAD, FBD and GRAPH blocks and
@@ -177,6 +189,10 @@ after `=>` in a call written. An FB's own variables count as the variables of ea
 instance DBs, so a block that reads `"Tank_FB_DB".Level` is connected to the FB that writes
 `#Level`. Array elements count as the whole array.
 
+Alarms and text lists (from the files above): a page of PLC alarms (the texts each FB
+defines and each instance shows, associated values as `{#POSITION}`), a page of PLC text
+lists, a page of HMI text lists, and an "Alarms" table on each FB and instance DB page.
+
 With an HMI export, the documents also have one page per HMI screen: its faceplates with
 their connections, values (HMI tag, PLC tag, read or write), buttons and events with their
 scripts, dynamic properties, screen windows and texts. A page of HMI tags shows which
@@ -190,6 +206,7 @@ The documents are for reading. Changes are always made, compiled and checked in 
 - `Exporter.cs`: all Siemens Openness calls for the PLC and hardware
 - `HmiExporter.cs`: the HMI export (--hmi)
 - `ExportIndex.cs`: `index.csv`
+- `XlsxText.cs`: Excel files from TIA Portal to CSV
 - `Docs\`: the documents. They are made from the export folder only, without the Siemens API.
   - `DocReader.cs` reads the export into the document model (`Model.cs`)
   - `FbdConverter.cs` turns FBD/LAD networks into SCL-like text, `SclText.cs` writes SCL networks
@@ -197,6 +214,7 @@ The documents are for reading. Changes are always made, compiled and checked in 
   - `DataUse.cs` finds what each block reads and writes; `ProgramDocs.cs` makes the call
     chart, the connections and the data tables; `GraphSvg.cs` lays out and draws the charts
   - `HmiReader.cs` reads the HMI export, `HmiDocs.cs` writes its pages
+  - `TextsDocs.cs` reads the alarm texts and text lists and writes their pages
   - `DocContent.cs` decides what is shown; `MarkdownOut.cs` and `HtmlOut.cs` write it
 - `Gui\`: the window (`TiaPortalExportGui.exe`), which runs `TiaPortalExport.exe` without a
   console and shows its output. It doesn't use the Siemens API itself.

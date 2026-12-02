@@ -6,12 +6,15 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using Siemens.Engineering;
 using Siemens.Engineering.Cax;
 using Siemens.Engineering.HW;
 using Siemens.Engineering.HW.Features;
 using Siemens.Engineering.SW;
+using Siemens.Engineering.SW.Alarm;
+using Siemens.Engineering.SW.Alarm.Exceptions;
 using Siemens.Engineering.SW.Blocks;
 using Siemens.Engineering.SW.ExternalSources;
 using Siemens.Engineering.SW.Tags;
@@ -110,8 +113,10 @@ namespace TiaPortalExport
                         ExportBlocks(run, plc, plc.BlockGroup, Path.Combine(plcDir, "Blocks"), "");
                         ExportTypes(run, plc, plc.TypeGroup, Path.Combine(plcDir, "Types"), "");
                         ExportTags(run, plc, plc.TagTableGroup, Path.Combine(plcDir, "Tags"), "");
+                        ExportAlarmTexts(run, plc, Path.Combine(plcDir, "Alarms"));
                     }
                 }
+                ExportProjectTexts(run, project);
                 ExportHardware(run, project);
                 ExportIndex.Write(run.Root, run.Entries);
                 if (hmi)    // not in index.csv
@@ -269,6 +274,82 @@ namespace TiaPortalExport
             }
             foreach (PlcTagTableUserGroup sub in group.Groups)
                 ExportTags(run, plc, sub, Path.Combine(dir, Util.Safe(sub.Name)), Util.SubFolder(folder, sub.Name));
+        }
+
+        // PLC text lists and the texts of the PLC alarms (Program_Alarm and other instances: alarm
+        // text, info text, additional texts, alarm class). TIA Portal writes them only as Excel
+        // files; they are kept as CSV (see XlsxText). Not in index.csv.
+        //   <out>\<PLC>\Alarms\TextLists*.csv, AlarmTexts*.csv
+        static void ExportAlarmTexts(ExportRun run, PlcSoftware plc, string dir)
+        {
+            Console.WriteLine("  Alarm texts and text lists");
+            string tmp = NewRetrieveDir();
+            try
+            {
+                run.Try("PLC text lists", () =>
+                {
+                    var provider = plc.GetService<PlcAlarmTextListProvider>();
+                    if (provider == null) throw new InvalidOperationException("TIA Portal offers no text list export for this PLC.");
+                    string xlsx = Path.Combine(tmp, "TextLists.xlsx");
+                    TextListXlsxResult result;
+                    try { result = provider.ExportToXlsx(new FileInfo(xlsx)); }
+                    catch (TextListNotFoundException) { Console.WriteLine("  No PLC text lists."); return; }
+                    if (result.State == TextListXlsxResultState.Error || !File.Exists(xlsx))
+                        throw new IOException("TIA Portal could not export the text lists. Log: " + result.LogFilePath);
+                    if (result.State == TextListXlsxResultState.Warning) Console.WriteLine("  Text lists exported with warnings. Log: " + result.LogFilePath);
+                    XlsxText.ToCsv(xlsx, dir, "TextLists");
+                });
+                run.Try("PLC alarm texts", () =>
+                {
+                    var provider = plc.GetService<PlcAlarmTextProvider>();
+                    if (provider == null) throw new InvalidOperationException("TIA Portal offers no alarm text export for this PLC.");
+                    string xlsx = Path.Combine(tmp, "AlarmTexts.xlsx");
+                    PlcAlarmTextXlsxResult result = provider.ExportInstanceTextsToXlsx(new FileInfo(xlsx), null, PlcAlarmTextXlsxExportOption.All);
+                    if (result.State == PlcAlarmTextXlsxResultState.Error || !File.Exists(xlsx))
+                        throw new IOException("TIA Portal could not export the alarm texts. Log: " + result.LogFilePath);
+                    if (result.State == PlcAlarmTextXlsxResultState.Warning) Console.WriteLine("  Alarm texts exported with warnings. Log: " + result.LogFilePath);
+                    XlsxText.ToCsv(xlsx, dir, "AlarmTexts");
+                });
+            }
+            finally { Util.TryDeleteDirectory(tmp); }
+        }
+
+        // Every text of the project (TIA Portal's "Export project texts"): alarm texts of FBs and
+        // of each instance, text lists of the PLC and the HMI, comments, HMI screen texts. In the
+        // reference language and one other project language. Written as <out>\ProjectTexts.csv:
+        // without TIA's internal ID column, sorted by the path of the text, so the same project
+        // gives the same file. Not in index.csv.
+        static void ExportProjectTexts(ExportRun run, Project project)
+        {
+            Console.WriteLine("Exporting project texts...");
+            string tmp = NewRetrieveDir();
+            try
+            {
+                run.Try("project texts", () =>
+                {
+                    LanguageSettings languages = project.LanguageSettings;
+                    var source = languages.ReferenceLanguage.Culture;
+                    var target = languages.ActiveLanguages.Select(l => l.Culture).FirstOrDefault(c => !c.Equals(source)) ?? source;
+                    string xlsx = Path.Combine(tmp, "ProjectTexts.xlsx");
+                    project.ExportProjectTexts(new FileInfo(xlsx), source, target);
+                    if (!File.Exists(xlsx)) throw new IOException("TIA Portal wrote no file.");
+                    var sheets = XlsxText.Read(xlsx);
+                    List<string[]> rows = sheets.Where(sh => sh.Key.IndexOf("User", StringComparison.OrdinalIgnoreCase) >= 0)
+                                                .Select(sh => sh.Value).FirstOrDefault() ?? sheets.First().Value;
+                    if (rows.Count == 0) return;
+                    string[] header = rows[0];
+                    int width = rows.Max(r => r.Length);
+                    var keep = Enumerable.Range(0, width).Where(i => (i >= header.Length || header[i] != "Internal ID") &&
+                                                                     rows.Skip(1).Any(r => i < r.Length && r[i].Length > 0)).ToList();
+                    Func<string[], string[]> pick = r => keep.Select(i => i < r.Length ? r[i] : "").ToArray();
+                    var body = rows.Skip(1).Select(pick)
+                                   .OrderBy(r => r.Length > 1 ? r[1] : "", StringComparer.Ordinal).ThenBy(r => r[0], StringComparer.Ordinal)
+                                   .ThenBy(r => string.Join("|", r), StringComparer.Ordinal);
+                    File.WriteAllText(Path.Combine(run.Root, "ProjectTexts.csv"), XlsxText.Csv(new[] { pick(header) }.Concat(body)),
+                                      new System.Text.UTF8Encoding(true));
+                });
+            }
+            finally { Util.TryDeleteDirectory(tmp); }
         }
 
         // Whole-project hardware configuration as AutomationML.

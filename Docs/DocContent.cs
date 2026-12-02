@@ -29,6 +29,14 @@ namespace TiaPortalExport.Docs
                 foreach (DocItem t in plc.Types) ItemPage(plc, t, o);
                 if (plc.TagTables.Count > 0) o.Section(plc.Name + ": tag tables", Anchor(plc, "tags"));
                 foreach (DocItem t in plc.TagTables) ItemPage(plc, t, o);
+                if (plc.TextListPage != null || plc.AlarmPage != null) o.Section(plc.Name + ": alarms and text lists", Anchor(plc, "alarms"));
+                if (plc.AlarmPage != null) TextsDocs.AlarmPage(plc, plc.AlarmPage, o);
+                if (plc.TextListPage != null) TextsDocs.TextListPage(plc.TextListPage, o);
+            }
+            if (p.HmiTextListPage != null)
+            {
+                o.Section("HMI text lists", DocText.Slug("hmi text lists"));
+                TextsDocs.HmiTextListPage(p.HmiTextListPage, o);
             }
             foreach (DocHmi hmi in p.Hmis)
             {
@@ -82,6 +90,16 @@ namespace TiaPortalExport.Docs
                         plc.TagTables.Select(t => (IList<Inline>)Inline.Line(Inline.Link(t.Name, t),
                             Inline.T(t.Tags == null ? "" : t.Tags.Count.ToString()),
                             Inline.T(t.Constants == null ? "" : t.Constants.Count.ToString()))).ToList());
+                }
+                var texts = new List<Inline>();
+                if (plc.AlarmPage != null) texts.Add(Inline.Link("PLC alarms", plc.AlarmPage));
+                if (plc.TextListPage != null) texts.AddRange(new[] { Inline.T(texts.Count > 0 ? ", " : ""), Inline.Link("PLC text lists (" + plc.TextListPage.TextLists.Count + ")", plc.TextListPage) });
+                if (p.HmiTextListPage != null && p.Plcs.IndexOf(plc) == 0)
+                    texts.AddRange(new[] { Inline.T(texts.Count > 0 ? ", " : ""), Inline.Link("HMI text lists (" + p.HmiTextListPage.HmiTextLists.Count + ")", p.HmiTextListPage) });
+                if (texts.Count > 0)
+                {
+                    o.Heading(3, "Alarms and text lists", Anchor(plc, "alarm texts"));
+                    o.Paragraph(texts.Concat(new[] { Inline.T(".") }).ToList());
                 }
             }
 
@@ -298,6 +316,8 @@ namespace TiaPortalExport.Docs
                     o.Code(i.Interface, i.Entry.Type == "InstanceDB" ? "Declarations and start values (" + i.Interface.Count + " lines)" : null);
                 }
             }
+
+            TextsDocs.BlockAlarms(i, o);
 
             if (i.Code != null)
             {

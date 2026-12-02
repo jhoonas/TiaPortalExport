@@ -24,6 +24,9 @@
   <ItemGroup>
     <!-- JSON reading for the HMI documents (part of .NET Framework). -->
     <Reference Include="System.Web.Extensions" />
+    <!-- Reading the Excel files TIA Portal writes for alarm texts and text lists. -->
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
   </ItemGroup>
 
   <ItemGroup>

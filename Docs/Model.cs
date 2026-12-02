@@ -16,6 +16,7 @@ namespace TiaPortalExport.Docs
         public readonly List<DocPlc> Plcs = new List<DocPlc>();
         public HwProject Hardware;          // null without Hardware.aml
         public List<DocHmi> Hmis = new List<DocHmi>();   // exported with --hmi
+        public DocItem HmiTextListPage;     // from ProjectTexts.csv
     }
 
     class DocPlc
@@ -24,6 +25,7 @@ namespace TiaPortalExport.Docs
         public readonly List<DocItem> Blocks = new List<DocItem>();
         public readonly List<DocItem> Types = new List<DocItem>();
         public readonly List<DocItem> TagTables = new List<DocItem>();
+        public DocItem TextListPage, AlarmPage;     // from <PLC>\Alarms and ProjectTexts.csv
 
         public IEnumerable<DocItem> All()
         {
@@ -51,6 +53,10 @@ namespace TiaPortalExport.Docs
         public string DocPath;              // the .md, relative to the Markdown folder, "/"-separated
         public string Anchor;               // id in the HTML document
         public HmiScreen Screen;            // HMI screen page
+        public List<PlcTextList> TextLists;         // text list page
+        public List<PlcAlarmText> Alarms;           // FB or instance DB: its alarm texts
+        public List<HmiTextList> HmiTextLists;      // HMI text list page
+        public string PresetPath;                   // Markdown path of a page that is not an exported object
         public readonly List<DocItem> HmiScreens = new List<DocItem>();   // block: HMI screens that use its data
 
         // Data use (DataUse.cs): what the block's own code reads and writes, by variable path
@@ -88,6 +94,9 @@ namespace TiaPortalExport.Docs
             get
             {
                 if (Entry.Category == "HMI tags") return "HMI tags of " + Entry.Plc;
+                if (Entry.Category == "Text lists") return "PLC text lists of " + Entry.Plc;
+                if (Entry.Category == "Alarms") return "PLC alarms of " + Entry.Plc;
+                if (Entry.Category == "HMI text lists") return "HMI text lists";
                 if (!IsBlock) return Kind + " \"" + Name + "\"";
                 return Kind + (Entry.Number.Length > 0 && Entry.Number != "?" ? " " + Entry.Number : "") + " \"" + Name + "\"";
             }

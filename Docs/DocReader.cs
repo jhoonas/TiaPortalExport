@@ -63,6 +63,7 @@ namespace TiaPortalExport.Docs
             LinkCalls(project);
             foreach (DocPlc plc in project.Plcs) DataUse.ResolveParams(plc);
             LinkHmi(project);
+            TextsDocs.Read(project);
             AssignPaths(project);
             return project;
         }
@@ -337,7 +338,8 @@ namespace TiaPortalExport.Docs
         static void AssignPaths(DocProject project)
         {
             var anchors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var groups = project.Plcs.Select(p => new { Name = p.Name, Items = p.All() })
+            var groups = project.Plcs.Select(p => new { Name = p.Name, Items = p.All().Concat(new[] { p.TextListPage, p.AlarmPage }.Where(x => x != null)) })
+                .Concat(new[] { project.HmiTextListPage }.Where(x => x != null).Select(x => new { Name = "HMI", Items = (IEnumerable<DocItem>)new[] { x } }))
                 .Concat(project.Hmis.Select(h => new { Name = h.Name, Items = h.Screens.Concat(new[] { h.TagPage }) }));
             foreach (var plc in groups)
             {
@@ -350,7 +352,9 @@ namespace TiaPortalExport.Docs
                 foreach (DocItem item in plc.Items)
                 {
                     string rel, dir;
-                    if (item.Entry.XmlFile.Length > 0)
+                    if (item.PresetPath != null)
+                        rel = item.PresetPath;
+                    else if (item.Entry.XmlFile.Length > 0)
                         rel = Path.ChangeExtension(item.Entry.XmlFile, ".md").Replace('\\', '/');
                     else if (dirs.TryGetValue(item.Entry.Category + "|" + item.Entry.Folder, out dir))
                         rel = dir + "/" + Util.Safe(item.Name) + ".md";
