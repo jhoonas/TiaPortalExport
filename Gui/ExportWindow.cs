@@ -30,6 +30,7 @@ namespace TiaPortalExport.Gui
         readonly Button openButton = new Button();
         readonly Button openDocButton = new Button();
         readonly CheckBox hmiBox = new CheckBox();
+        readonly CheckBox dataBox = new CheckBox();
         readonly CheckBox markdownBox = new CheckBox();
         readonly CheckBox htmlBox = new CheckBox();
         readonly Button browseProjectButton = new Button();
@@ -92,15 +93,23 @@ namespace TiaPortalExport.Gui
             grid.Controls.Add(note, 1, 3);
             grid.SetColumnSpan(note, 2);
 
-            // HMI devices (WinCC Unified): optional, it takes longer
+            // Optional parts that take longer: HMI devices (WinCC Unified) and the other project data
             grid.Controls.Add(FieldLabel("Also export"), 0, 4);
+            var extras = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0) };
             hmiBox.Text = "HMI (WinCC Unified screens, tags and scripts; takes a few minutes more)";
-            hmiBox.AutoSize = true;
-            hmiBox.Margin = new Padding(3, 5, 18, 3);
+            dataBox.Text = "Project data (technology objects, watch tables, OPC UA, hardware parameters, library)";
+            foreach (CheckBox box in new[] { hmiBox, dataBox })
+            {
+                box.AutoSize = true;
+                box.Margin = new Padding(3, 5, 18, 3);
+            }
             hmiBox.Checked = settings.Hmi;
+            dataBox.Checked = settings.ProjectData;
             hmiBox.CheckedChanged += (s, e) => { settings.Hmi = hmiBox.Checked; settings.Save(); };
-            grid.Controls.Add(hmiBox, 1, 4);
-            grid.SetColumnSpan(hmiBox, 2);
+            dataBox.CheckedChanged += (s, e) => { settings.ProjectData = dataBox.Checked; settings.Save(); };
+            extras.Controls.AddRange(new Control[] { hmiBox, dataBox });
+            grid.Controls.Add(extras, 1, 4);
+            grid.SetColumnSpan(extras, 2);
 
             // Readable documents made from the export
             grid.Controls.Add(FieldLabel("Also write"), 0, 5);
@@ -302,7 +311,7 @@ namespace TiaPortalExport.Gui
             }
 
             project = Path.GetFullPath(project);
-            string options = (hmiBox.Checked ? "--hmi " : "") + (markdownBox.Checked ? "--markdown " : "") + (htmlBox.Checked ? "--html " : "");
+            string options = (hmiBox.Checked ? "--hmi " : "") + (dataBox.Checked ? "--project-data " : "") + (markdownBox.Checked ? "--markdown " : "") + (htmlBox.Checked ? "--html " : "");
             var info = new ProcessStartInfo(exporter, options + Quote(project) + " " + Quote(dir))
             {
                 UseShellExecute = false,
@@ -477,7 +486,7 @@ namespace TiaPortalExport.Gui
         {
             projectBox.ReadOnly = folderBox.ReadOnly = !enabled;
             browseProjectButton.Enabled = browseFolderButton.Enabled = exportButton.Enabled = enabled;
-            markdownBox.Enabled = htmlBox.Enabled = hmiBox.Enabled = enabled;
+            markdownBox.Enabled = htmlBox.Enabled = hmiBox.Enabled = dataBox.Enabled = enabled;
         }
 
         void OpenExportFolder()
@@ -524,6 +533,7 @@ namespace TiaPortalExport.Gui
         public bool Markdown = true;
         public bool Html = true;
         public bool Hmi = false;
+        public bool ProjectData = false;
 
         static readonly string Documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public static readonly string DefaultProjectFolder = Path.Combine(Documents, "Automation"); // TIA Portal's default
@@ -549,6 +559,7 @@ namespace TiaPortalExport.Gui
                     else if (key == "Markdown") s.Markdown = value != "0";
                     else if (key == "Html") s.Html = value != "0";
                     else if (key == "Hmi") s.Hmi = value == "1";
+                    else if (key == "ProjectData") s.ProjectData = value == "1";
                 }
             }
             catch (IOException) { }
@@ -564,7 +575,7 @@ namespace TiaPortalExport.Gui
                 File.WriteAllLines(FilePath, new[]
                 {
                     "ProjectFolder=" + ProjectFolder, "OutputFolder=" + OutputFolder,
-                    "Markdown=" + (Markdown ? "1" : "0"), "Html=" + (Html ? "1" : "0"), "Hmi=" + (Hmi ? "1" : "0")
+                    "Markdown=" + (Markdown ? "1" : "0"), "Html=" + (Html ? "1" : "0"), "Hmi=" + (Hmi ? "1" : "0"), "ProjectData=" + (ProjectData ? "1" : "0")
                 });
             }
             catch (IOException) { }

@@ -2,7 +2,7 @@
 // This is the command-line program; TiaPortalExportGui.exe (folder Gui) is a window
 // around it.
 //
-//   TiaPortalExport.exe [--hmi] [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]
+//   TiaPortalExport.exe [--hmi] [--project-data] [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]
 //   TiaPortalExport.exe docs [--markdown] [--html] <export folder>
 //
 // A project is an .ap18 file or a .zap18 archive. Archives are retrieved into
@@ -11,6 +11,8 @@
 // closed without saving.
 //
 // --hmi also exports WinCC Unified HMI devices into <output folder>\HMI (not listed in index.csv).
+// --project-data also exports technology objects, watch tables, snapshots, OPC UA, system
+// constants, block dates, project properties, library and hardware parameters (ProjectData.cs).
 // --markdown and --html also write readable documents into each export folder
 // (Markdown\ and Documentation.html). "docs" makes them from an existing export folder,
 // without TIA Portal; without a flag it writes both.
@@ -51,7 +53,7 @@ namespace TiaPortalExport
                 if (a.StartsWith("--", StringComparison.Ordinal)) flags.Add(a);
                 else positional.Add(a);
             }
-            var known = new[] { "--markdown", "--html", "--check", "--hmi" };
+            var known = new[] { "--markdown", "--html", "--check", "--hmi", "--project-data" };
             string unknown = flags.FirstOrDefault(f => !known.Contains(f, StringComparer.OrdinalIgnoreCase));
             if (unknown != null)
             {
@@ -92,7 +94,7 @@ namespace TiaPortalExport
                     outDirs.Add(outDir);
                 }
 
-                int failures = Exporter.ExportProjects(projects.ToArray(), outDirs.ToArray(), flags.Contains("--hmi"));
+                int failures = Exporter.ExportProjects(projects.ToArray(), outDirs.ToArray(), flags.Contains("--hmi"), flags.Contains("--project-data"));
                 if (markdown || html)
                 {
                     try
@@ -164,10 +166,12 @@ namespace TiaPortalExport
         static void PrintUsage()
         {
             Console.WriteLine("Usage:");
-            Console.WriteLine("  TiaPortalExport.exe [--hmi] [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]");
+            Console.WriteLine("  TiaPortalExport.exe [--hmi] [--project-data] [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]");
             Console.WriteLine("  TiaPortalExport.exe docs [--markdown] [--html] <export folder>");
             Console.WriteLine("A project is an .ap18 file or a .zap18 archive. Output folders must be empty or not exist yet.");
             Console.WriteLine("--hmi also exports WinCC Unified HMI devices (screens, tags, scripts).");
+            Console.WriteLine("--project-data also exports technology objects, watch tables, OPC UA, system constants,");
+            Console.WriteLine("  block dates, DB snapshots, project properties, library and hardware parameters.");
             Console.WriteLine("--markdown and --html also write readable documents into each export folder.");
             Console.WriteLine("docs makes them from an existing export folder, without TIA Portal (both if no option is given).");
             Console.WriteLine("For a window to choose the project in, start TiaPortalExportGui.exe.");

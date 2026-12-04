@@ -54,13 +54,15 @@ Start `TiaPortalExportGui.exe` (pin it to the taskbar or make a desktop shortcut
 ## Command line
 
 ```
-TiaPortalExport.exe [--hmi] [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]
+TiaPortalExport.exe [--hmi] [--project-data] [--markdown] [--html] <project> <output folder> [<project> <output folder> ...]
 TiaPortalExport.exe docs [--markdown] [--html] <export folder>
 ```
 
-`--hmi` also exports WinCC Unified HMI devices (see below). `--markdown` and `--html` also
-write the documents into each output folder after the export. `docs` writes them from an
-existing export folder without TIA Portal (in a few seconds); without an option it writes both.
+`--hmi` also exports WinCC Unified HMI devices (see below). `--project-data` also exports
+technology objects, watch tables, OPC UA, hardware parameters and more (see Export layout).
+`--markdown` and `--html` also write the documents into each output folder after the export.
+`docs` writes them from an existing export folder without TIA Portal (in a few seconds);
+without an option it writes both.
 
 A project is an `.ap18` file or a `.zap18` archive. Archives are retrieved into
 `%TEMP%\TiaPortalExport` and removed afterwards. Each output folder must be empty or not
@@ -84,6 +86,29 @@ documents could not be written.
 <out>\Hardware.aml                          hardware configuration (AutomationML)
 <out>\index.csv                             one line per exported object
 ```
+
+With `--project-data` (in the window: "Also export: Project data"):
+
+```
+<out>\<PLC>\Technology objects\Name.xml     technology objects (PID_Compact, ...) with their parameters
+<out>\<PLC>\Watch tables\<folders>\Name.csv watch and force tables, one row per entry
+<out>\<PLC>\Snapshots\Name.xml              snapshot values of the data blocks that have them
+<out>\<PLC>\OPC UA\Server.xml               address space of the CPU's OPC UA server
+<out>\<PLC>\OPC UA\SIMATIC - Name.xml       OPC UA server interfaces (also "Interface - ", "Reference - ")
+<out>\<PLC>\SystemConstants.csv             hardware identifiers and other system constants
+<out>\<PLC>\Blocks.csv                      per block: modified and created dates, consistent, protected
+<out>\Project.csv, ProjectHistory.csv       project properties, languages, products used, history
+<out>\ProjectLibrary.csv                    project library types and their versions
+<out>\HardwareParameters.csv                every parameter of each device, module and channel
+```
+
+Only `Blocks`, `Types` and `Tags` are listed in `index.csv`; the other files are extra.
+`HardwareParameters.csv` has one row per value Openness shows (CPU settings such as cycle
+time and clock memory, channel settings such as measuring ranges, GSD device parameters);
+`Hardware.aml` has the modules and addresses but not these. Watch and force tables are read
+entry by entry because TIA Portal refuses the XML export of a table it finds inconsistent.
+`Blocks.csv` leaves out compile dates, which change with every compile. `Server.xml` is
+written without its `LastModified`, which is the export time.
 
 TIA Portal exports alarm texts, text lists and project texts only as Excel files, whose
 bytes change with every export; they are kept as CSV (UTF-8, opens in Excel), so the same
@@ -206,6 +231,8 @@ The documents are for reading. Changes are always made, compiled and checked in 
 - `Exporter.cs`: all Siemens Openness calls for the PLC and hardware
 - `HmiExporter.cs`: the HMI export (--hmi)
 - `ExportIndex.cs`: `index.csv`
+- `ProjectData.cs`: technology objects, watch tables, snapshots, OPC UA, system constants,
+  block dates, project properties, library and hardware parameters
 - `XlsxText.cs`: Excel files from TIA Portal to CSV
 - `Docs\`: the documents. They are made from the export folder only, without the Siemens API.
   - `DocReader.cs` reads the export into the document model (`Model.cs`)

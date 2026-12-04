@@ -74,7 +74,7 @@ namespace TiaPortalExport
         // Exports each project into its folder with one TIA Portal instance.
         // Returns the number of objects that failed to export.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static int ExportProjects(string[] projects, string[] outDirs, bool hmi = false)
+        public static int ExportProjects(string[] projects, string[] outDirs, bool hmi = false, bool projectData = false)
         {
             int failures = 0;
             Console.WriteLine("Starting TIA Portal V18 without user interface (this can take a minute)...");
@@ -82,7 +82,7 @@ namespace TiaPortalExport
             try
             {
                 for (int i = 0; i < projects.Length; i++)
-                    failures += ExportProject(projects[i], outDirs[i], hmi);
+                    failures += ExportProject(projects[i], outDirs[i], hmi, projectData);
             }
             finally
             {
@@ -92,7 +92,7 @@ namespace TiaPortalExport
             return failures;
         }
 
-        static int ExportProject(string projectPath, string outDir, bool hmi)
+        static int ExportProject(string projectPath, string outDir, bool hmi, bool projectData)
         {
             var run = new ExportRun(outDir);
             Directory.CreateDirectory(run.Root);
@@ -114,11 +114,13 @@ namespace TiaPortalExport
                         ExportTypes(run, plc, plc.TypeGroup, Path.Combine(plcDir, "Types"), "");
                         ExportTags(run, plc, plc.TagTableGroup, Path.Combine(plcDir, "Tags"), "");
                         ExportAlarmTexts(run, plc, Path.Combine(plcDir, "Alarms"));
+                        if (projectData) ProjectData.ExportPlc(run, project, plc, plcDir);
                     }
                 }
                 ExportProjectTexts(run, project);
                 ExportHardware(run, project);
                 ExportIndex.Write(run.Root, run.Entries);
+                if (projectData) ProjectData.ExportProject(run, project);
                 if (hmi)    // not in index.csv
                     HmiExporter.Export(run, project, () => project = Restart(projectPath, ref retrieveDir));
             }
